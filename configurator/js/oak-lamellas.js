@@ -191,6 +191,22 @@ export const OAK_LAMELLAS = {
     "measured": true,
     "contrast": 1.52
   },
+  "smoke.jpg": {
+    "seams": [
+      0.1133,
+      0.2236,
+      0.3564,
+      0.499,
+      0.5898,
+      0.6592,
+      0.7529,
+      0.877,
+      0.9375,
+      0.999
+    ],
+    "measured": true,
+    "contrast": 1.44
+  },
   "white-5.jpg": {
     "seams": [
       0.0723,

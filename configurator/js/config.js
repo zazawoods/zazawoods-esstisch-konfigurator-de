@@ -4,7 +4,7 @@ const BASE_PATH = '..';
 
 // Single cache-bust across the whole app — bumped by the deploy script so all
 // static assets (JS, images, GLBs) invalidate together. Never edit by hand.
-export const BUILD_VERSION = 'ee6efb57';
+export const BUILD_VERSION = 'fc237bc3';
 
 export const TABLE_SHAPES = [
   {
@@ -139,6 +139,7 @@ export const MATERIAL_TYPES = {
       { id: 'pure',        name: 'Pure',        file: `${BASE_PATH}/configurator/textures/oak/5-oil-plus-2c-oak-pure-copy.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/5-oil-plus-2c-oak-pure-copy.jpg`, swatch: '#dcc99d' },
       { id: 'macchiato',   name: 'Macchiato',   file: `${BASE_PATH}/configurator/textures/oak/7-oil-plus-2c-oak-macchiato.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/7-oil-plus-2c-oak-macchiato.jpg`,   swatch: '#8b6f52' },
       { id: 'charcoal',    name: 'Charcoal',    file: `${BASE_PATH}/configurator/textures/oak/10-oil-plus-2c-oak-charcoal.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/10-oil-plus-2c-oak-charcoal.jpg`,   swatch: '#3a3632' },
+      { id: 'smoke',       name: 'Smoke',       file: `${BASE_PATH}/configurator/textures/oak/smoke.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/smoke.jpg`,   swatch: '#c79f78' },
       { id: 'shell-grey',  name: 'Shell Grey',  file: `${BASE_PATH}/configurator/textures/oak/8-oil-plus-2c-oak-shell-grey.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/8-oil-plus-2c-oak-shell-grey.jpg`,  swatch: '#9e9589' },
       { id: 'walnut',      name: 'Walnut',      file: `${BASE_PATH}/configurator/textures/oak/9-oil-plus-2c-oak-walnut.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/9-oil-plus-2c-oak-walnut.jpg`,      swatch: '#5c4033' },
       { id: 'chocolate',   name: 'Chocolate',   file: `${BASE_PATH}/configurator/textures/oak/chocolate.jpg`, swatchImg: `${BASE_PATH}/configurator/textures/oak-swatch/chocolate.jpg`,                    swatch: '#6b5544' },
