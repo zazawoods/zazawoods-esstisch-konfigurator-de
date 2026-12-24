@@ -1624,3 +1624,9 @@ html, body {
 
 .zw-info-tip { position: fixed; z-index: 9999; max-width: 260px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.14); font: 12px/1.45 var(--font); color: var(--color-text-light); pointer-events: none; }
 .zw-info-tip strong { display: block; font-size: 13px; color: var(--color-text); margin-bottom: 3px; }
+
+/* Eigentümer 2026-12-24: die 4 Knöpfe (Speichern, Teilen, AR, Kamera) oben im 3D-Fenster; AR als Text */
+.viewer-controls { top: 20px; bottom: auto !important; }
+.viewer-controls-right { top: 20px; bottom: auto !important; }
+@media (max-width: 900px) { .viewer-controls { top: 14px; } .viewer-controls-right { top: 14px; right: 14px; } }
+.ar-label { font: 700 14px/1 var(--font); letter-spacing: 0.04em; }
