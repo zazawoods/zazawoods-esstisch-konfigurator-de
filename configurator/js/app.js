@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=192a7b48';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=192a7b48';
-import * as SolidOak from './solidoak.js?v=192a7b48';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=25efbc02';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=25efbc02';
+import * as SolidOak from './solidoak.js?v=25efbc02';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=192a7b48';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=25efbc02';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -335,6 +335,25 @@ const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.sea
 // RAL-Testversion: nur mit ?ral=1 (noch nicht live).
 const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get('ral') === '1'; } catch (e) { return false; } })();
 const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
+const ZW_INFO_TEXTS = {
+  legs: ['Weitere Tischgestelle', 'Alle weiteren Modelle und Formen von Tischgestellen sind auf Anfrage möglich. Sprechen Sie uns gerne an.'],
+  ral: ['Weitere RAL-Farben', 'Alle weiteren RAL-Farben sind auf Anfrage möglich. Sprechen Sie uns gerne an.']
+};
+function zwShowInfo(key) {
+  const t = ZW_INFO_TEXTS[key]; if (!t) return;
+  const bd = document.createElement('div'); bd.className = 'zw-info-backdrop';
+  const box = document.createElement('div'); box.className = 'zw-info-box'; box.setAttribute('role', 'dialog');
+  const h = document.createElement('h4'); h.textContent = t[0];
+  const p = document.createElement('p'); p.textContent = t[1];
+  const ok = document.createElement('button'); ok.type = 'button'; ok.textContent = 'OK';
+  box.append(h, p, ok); bd.appendChild(box); document.body.appendChild(bd);
+  const close = () => bd.remove();
+  ok.addEventListener('click', close); bd.addEventListener('click', (e) => { if (e.target === bd) close(); });
+}
+if (RAL_TEST) document.addEventListener('click', (e) => {
+  const t = e.target.closest && e.target.closest('[data-zw-info]');
+  if (t) { e.preventDefault(); e.stopPropagation(); zwShowInfo(t.dataset.zwInfo); }
+}, true);
 const LEG_3D_THUMBS = new Set(["A Tischgestell (Satz)", "Aeris Tischgestell", "Aeris Tischgestell aus Eichenholz", "Butterfly Tischbeine aus Eichenholz (Satz) (A)", "Butterfly Tischgestell (Satz)", "Doppel V-Tischgestell", "Drone Tischbeine (Satz)", "Felix Tischgestell", "Halbrunde Tischbeine aus Eichenholz (Satz) (A)", "Konische Holzsäule aus Eichenholz", "Konisches Spidertischgestell", "Konisches Spidertischgestell aus Eichenholz", "Ovale Holzsäule aus Stäbchenholz, Eiche", "Ovale Tischgestelle aus Eiche-Stäbchenholz (Satz)", "Runde Holzsäule aus Eichenholz (Satz)", "Runde Holzsäule aus Stäbchenholz, Eiche", "Spider Gestell (rund)", "Spider Gestell - Schmal (Rund)", "Spider Tischgestell (L)", "Spider Tischgestell (M)", "Spider Tischgestell (S)", "Stahlwangen Tischgestell (S) (Satz)", "Stahlwangen Tischgestell (Satz)", "Thorn Tischgestelle (Satz)", "Trapezium Tischgestell (Satz)", "U Tischgestell (M) (Satz)", "U Tischgestell (Satz)", "U Tischgestell (schmal) (Satz)", "V Tischgestell", "Vario Tischgestell", "X Tischgestell (Satz)"]);
 
 class TableConfigurator {
@@ -2988,6 +3007,15 @@ class TableConfigurator {
     const section = document.getElementById('leg-powder-section');
     if (RAL_TEST && section) section.style.display = '';
     const activeLeg = this.legObjects[this.activeLegIndex];
+    if (RAL_TEST) {
+      // Eigener Abschnitt "Metallfarbe Tischgestell": nur bei Metallgestell; Holz folgt der Plattenfarbe.
+      const ls = document.getElementById('legcolor-section');
+      if (ls) {
+        const show = !!(activeLeg && !activeLeg.isWood);
+        ls.style.display = show ? '' : 'none';
+        if (!show) ls.classList.remove('active');
+      }
+    }
     if (activeLeg && activeLeg.isWood) {
       section.classList.add('hidden');
     } else {
@@ -5311,6 +5339,10 @@ class TableConfigurator {
       html += '<div class="leg-category-label">Holz</div>';
       html += `<div class="leg-category-grid">${woodLegs.map(o => renderBtn(o.item, o.idx)).join('')}</div>`;
     }
+    if (RAL_TEST && html) {
+      const tile = '<button type="button" class="leg-info-tile" data-zw-info="legs"><div class="leg-swatch-img"><span class="info-i">i</span></div><div class="leg-name">Weitere Modelle</div></button>';
+      html = html.replace(/<\/div>$/, tile + '</div>');
+    }
     html = html || '<p style="font-size:12px;color:#999;padding:8px 0;">Keine Untergestelle verfügbar</p>';
     // applyDimensions() re-renders this grid on every slider move; if nothing in
     // the markup changed, skip the innerHTML swap (avoids re-creating 26 <img>
@@ -5588,13 +5620,18 @@ class TableConfigurator {
   renderPowderSwatches() {
     const container = document.getElementById('powder-swatches');
     if (RAL_TEST && !powderList().find(c => c.id === this.state.powderCoat)) this.state.powderCoat = powderList()[0].id;
+    if (RAL_TEST) {
+      const target = document.getElementById('legcolor-content'), sec = document.getElementById('leg-powder-section');
+      if (target && sec && sec.parentElement !== target) target.appendChild(sec);
+    }
     container.innerHTML = powderList().map(color => `
       <button class="swatch ${color.id === this.state.powderCoat ? 'active' : ''}"
               data-powder="${color.id}">
         <div class="swatch-circle" style="background-color: ${color.swatch}"></div>
         <span class="swatch-name">${color.name}</span>
       </button>
-    `).join('');
+    `).join('') + (RAL_TEST ? '<button type="button" class="swatch-info-btn" data-zw-info="ral"><div class="swatch-circle">i</div><span class="swatch-name">Weitere RAL-Farben</span></button>' : '');
+    this.updateLegColorHeader();
 
     container.addEventListener('click', (e) => {
       const btn = e.target.closest('.swatch');
@@ -5607,8 +5644,17 @@ class TableConfigurator {
       btn.classList.add('active');
 
       this.applyPowderCoatToActiveLeg();
+      this.updateLegColorHeader();
       this.updateSummary();
     });
+  }
+
+  updateLegColorHeader() {
+    if (!RAL_TEST) return;
+    const c = powderList().find(x => x.id === this.state.powderCoat) || powderList()[0];
+    const icon = document.getElementById('legcolor-section-icon'), val = document.getElementById('val-legcolor');
+    if (icon && c) icon.style.background = c.swatch;
+    if (val && c) val.textContent = c.name;
   }
 
   bindAccordions() {
