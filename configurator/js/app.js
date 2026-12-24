@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, RAL_SURCHARGE_CENTS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=aba3e66b';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=aba3e66b';
-import * as SolidOak from './solidoak.js?v=aba3e66b';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, RAL_SURCHARGE_CENTS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=9584f02c';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=9584f02c';
+import * as SolidOak from './solidoak.js?v=9584f02c';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=aba3e66b';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=9584f02c';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -336,9 +336,9 @@ const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.sea
 const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get('ral') === '1'; } catch (e) { return false; } })();
 const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
 const ZW_INFO_TEXTS = {
-  legs: ['Weitere Tischgestelle', 'Alle weiteren Modelle und Formen von Tischgestellen sind auf Anfrage möglich. Sprechen Sie uns gerne an.'],
+  legs: ['Weitere Farben und Modelle', 'Gerne beschichten wir das Metallgestell auch in einer anderen RAL-Farbe (Aufpreis 145 €). Auch weitere Modelle sind auf Anfrage möglich, wenn Sie eine besondere Vorstellung haben. Sprechen Sie uns einfach an.'],
   ral: ['Weitere RAL-Farben', 'Alle weiteren RAL-Farben sind auf Anfrage möglich. Sprechen Sie uns gerne an.'],
-  shape: ['Ihre Wunschform', 'Neben diesen Formen fertigen wir jede andere Tischform nach Ihren Vorstellungen. Sprechen Sie uns gerne an.']
+  shape: ['Eigene Form oder Maße', 'Wir fertigen auch jede andere Tischform und passen Länge und Breite gerne an Ihre Wünsche an. Sprechen Sie uns dafür einfach an.']
 };
 function zwShowInfo(key) {
   const t = ZW_INFO_TEXTS[key]; if (!t) return;
@@ -351,10 +351,43 @@ function zwShowInfo(key) {
   const close = () => bd.remove();
   ok.addEventListener('click', close); bd.addEventListener('click', (e) => { if (e.target === bd) close(); });
 }
-if (RAL_TEST) document.addEventListener('click', (e) => {
+// Desktop (Maus): Info erscheint beim Darüberfahren als kleiner Hinweis, ohne Klicken/Wegklicken.
+// Touch (Handy/Tablet): Tippen öffnet das kleine Fenster mit OK. (Eigentümer 2026-12-24)
+const ZW_CAN_HOVER = (() => { try { return window.matchMedia('(hover: hover) and (pointer: fine)').matches; } catch (e) { return false; } })();
+let zwTip = null, zwTipFor = null;
+function zwHideTip() { if (zwTip) zwTip.remove(); zwTip = null; zwTipFor = null; }
+function zwShowTip(el) {
+  const t = ZW_INFO_TEXTS[el.dataset.zwInfo]; if (!t) return;
+  if (zwTipFor === el) return;
+  zwHideTip();
+  const tip = document.createElement('div'); tip.className = 'zw-info-tip'; tip.setAttribute('role', 'tooltip');
+  const h = document.createElement('strong'); h.textContent = t[0];
+  const p = document.createElement('span'); p.textContent = t[1];
+  tip.append(h, p); document.body.appendChild(tip);
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, hgt = tip.offsetHeight;
+  let left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), window.innerWidth - w - 8);
+  let top = r.top - hgt - 8; if (top < 8) top = r.bottom + 8;
+  tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  zwTip = tip; zwTipFor = el;
+}
+document.addEventListener('click', (e) => {
   const t = e.target.closest && e.target.closest('[data-zw-info]');
-  if (t) { e.preventDefault(); e.stopPropagation(); zwShowInfo(t.dataset.zwInfo); }
+  if (!t) return;
+  e.preventDefault(); e.stopPropagation();
+  if (ZW_CAN_HOVER) zwShowTip(t); else zwShowInfo(t.dataset.zwInfo);
 }, true);
+if (ZW_CAN_HOVER) {
+  document.addEventListener('mouseover', (e) => {
+    const t = e.target.closest && e.target.closest('[data-zw-info]');
+    if (t) zwShowTip(t);
+  });
+  document.addEventListener('mouseout', (e) => {
+    if (!zwTipFor) return;
+    const to = e.relatedTarget;
+    if (!to || !zwTipFor.contains(to)) { if (e.target.closest && e.target.closest('[data-zw-info]') === zwTipFor) zwHideTip(); }
+  });
+  window.addEventListener('scroll', zwHideTip, true);
+}
 const LEG_3D_THUMBS = new Set(["A Tischgestell (Satz)", "Aeris Tischgestell", "Aeris Tischgestell aus Eichenholz", "Butterfly Tischbeine aus Eichenholz (Satz) (A)", "Butterfly Tischgestell (Satz)", "Doppel V-Tischgestell", "Drone Tischbeine (Satz)", "Felix Tischgestell", "Halbrunde Tischbeine aus Eichenholz (Satz) (A)", "Konische Holzsäule aus Eichenholz", "Konisches Spidertischgestell", "Konisches Spidertischgestell aus Eichenholz", "Ovale Holzsäule aus Stäbchenholz, Eiche", "Ovale Tischgestelle aus Eiche-Stäbchenholz (Satz)", "Runde Holzsäule aus Eichenholz (Satz)", "Runde Holzsäule aus Stäbchenholz, Eiche", "Spider Gestell (rund)", "Spider Gestell - Schmal (Rund)", "Spider Tischgestell (L)", "Spider Tischgestell (M)", "Spider Tischgestell (S)", "Stahlwangen Tischgestell (S) (Satz)", "Stahlwangen Tischgestell (Satz)", "Thorn Tischgestelle (Satz)", "Trapezium Tischgestell (Satz)", "U Tischgestell (M) (Satz)", "U Tischgestell (Satz)", "U Tischgestell (schmal) (Satz)", "V Tischgestell", "Vario Tischgestell", "X Tischgestell (Satz)"]);
 
 class TableConfigurator {
@@ -2998,7 +3031,11 @@ class TableConfigurator {
     // never changes with the selected leg. Leg photos remain in the picker.
     const icon = document.getElementById('leg-section-icon');
     if (!icon) return;
-    const src = `Swatches/tischgestell-section-icon.png?v=${BUILD_VERSION}`;
+    // Eigentümer 2026-12-24: das Icon zeigt jetzt das gewählte Gestell (3D-Bild), sonst die Spinne.
+    const t = this.state.zwLegName;
+    const src = (t && LEG_3D_THUMBS.has(t))
+      ? `Swatches/Onderstel3D/${encodeURIComponent(t + '.png')}?v=${BUILD_VERSION}`
+      : `Swatches/tischgestell-section-icon.png?v=${BUILD_VERSION}`;
     if (!icon.querySelector(`img[src="${src}"]`)) {
       icon.innerHTML = `<img src="${src}" alt="Tischgestell"/>`;
     }
@@ -4837,7 +4874,9 @@ class TableConfigurator {
         this.showToast('Konfiguration unvollständig — bitte erneut auswählen');
         return;
       }
-      const cartUrl = 'https://zazawoods.de/cart/' + items.join(',');
+      // Unsichtbares Bestell-Merkmal (Eigentümer 2026-12-24): erscheint im Shopify-Admin unter Notizen/Zusätzliche Details,
+      // damit Konfigurator-Bestellungen gezählt werden können.
+      const cartUrl = 'https://zazawoods.de/cart/' + items.join(',') + '?attributes%5BQuelle%5D=Konfigurator';
       // Embedded in the shop page the checkout CANNOT be framed (Shopify
       // forbids it → the customer saw a connection error). Always break out
       // of the iframe: navigate the TOP window (allowed on a user click);
@@ -4876,7 +4915,7 @@ class TableConfigurator {
         ${shape.icon}
         <span>${shape.name}</span>
       </button>
-    `).join('') + (RAL_TEST ? '<button type="button" class="shape-option shape-info-tile" data-zw-info="shape"><span class="info-i info-i-sm">i</span><span>Eigene Form</span></button>' : '');
+    `).join('') + '<button type="button" class="shape-option shape-info-tile" data-zw-info="shape"><span class="info-i info-i-sm">i</span><span>Eigene Form</span></button>';
 
     grid.addEventListener('click', (e) => {
       const btn = e.target.closest('.shape-option');
@@ -5334,15 +5373,13 @@ class TableConfigurator {
     let html = '';
     if (metalLegs.length) {
       html += '<div class="leg-category-label">Metall</div>';
-      html += `<div class="leg-category-grid">${metalLegs.map(o => renderBtn(o.item, o.idx)).join('')}</div>`;
+      // Info-Kachel am Ende der Metall-Gestelle (nicht bei Holz): andere RAL-Farbe +145 €, weitere Modelle auf Anfrage.
+      const infoTile = '<button type="button" class="leg-info-tile" data-zw-info="legs"><div class="leg-swatch-img"><span class="info-i">i</span></div><div class="leg-name">Farben &amp; Modelle</div></button>';
+      html += `<div class="leg-category-grid">${metalLegs.map(o => renderBtn(o.item, o.idx)).join('')}${infoTile}</div>`;
     }
     if (woodLegs.length) {
       html += '<div class="leg-category-label">Holz</div>';
       html += `<div class="leg-category-grid">${woodLegs.map(o => renderBtn(o.item, o.idx)).join('')}</div>`;
-    }
-    if (RAL_TEST && html) {
-      const tile = '<button type="button" class="leg-info-tile" data-zw-info="legs"><div class="leg-swatch-img"><span class="info-i">i</span></div><div class="leg-name">Weitere Modelle</div></button>';
-      html = html.replace(/<\/div>$/, tile + '</div>');
     }
     html = html || '<p style="font-size:12px;color:#999;padding:8px 0;">Keine Untergestelle verfügbar</p>';
     // applyDimensions() re-renders this grid on every slider move; if nothing in
@@ -6642,7 +6679,20 @@ class TableConfigurator {
     });
   }
 
+  // Android-Chrome (2026-12-24): der Rahmen der gewählten Option erschien erst nach
+  // dem zweiten Tippen. Nach jeder Änderung die .active-Markierung aus dem Zustand neu setzen.
+  syncActiveOptions() {
+    const st = this.state;
+    const set = (sel, fn) => document.querySelectorAll(sel).forEach(b => b.classList.toggle('active', !!fn(b)));
+    set('#shape-grid .shape-option[data-shape]', b => b.dataset.shape === st.shape);
+    set('#edge-options .edge-option[data-edge]', b => b.dataset.edge === st.edge);
+    set('#leg-grid .leg-option', b => (b.querySelector('.leg-name')?.textContent || '').trim() === st.zwLegName);
+    set('#powder-swatches .swatch[data-powder]', b => b.dataset.powder === st.powderCoat);
+    if (st.behandlungTitle) set('.color-swatch[data-behandlung-title]', b => b.dataset.behandlungTitle === st.behandlungTitle);
+  }
+
   updateSummary() {
+    try { this.syncActiveOptions(); requestAnimationFrame(() => { try { this.syncActiveOptions(); } catch (e) {} }); } catch (e) {}
     const shape = TABLE_SHAPES.find(s => s.id === this.state.shape);
     const matType = MATERIAL_TYPES[this.state.materialType];
     if (!shape || !matType) return;

@@ -1612,3 +1612,15 @@ html, body {
 .shape-info-tile { border-style: dashed !important; }
 .info-i.info-i-sm { width: 26px; height: 26px; font-size: 14px; }
 .swatch-price { font-size: 10px; color: var(--color-accent); font-weight: 600; margin-top: -4px; }
+
+/* Touch-Geräte ohne echtes Hover (Android): kein "klebender" Hover-Zustand auf Optionen (2026-12-24) */
+@media (hover: none) {
+  .shape-option:not(.active):hover { border-color: var(--color-border); background: var(--color-white); }
+  .leg-option:not(.active):hover { border-color: var(--color-border); background: var(--color-white); }
+  .edge-option:not(.active):hover { border-color: var(--color-border); }
+  .color-swatch:not(.active):hover { border-color: var(--color-border); }
+  .swatch:not(.active):hover .swatch-circle, .swatch:not(.active):hover .swatch-preview { border-color: transparent; }
+}
+
+.zw-info-tip { position: fixed; z-index: 9999; max-width: 260px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.14); font: 12px/1.45 var(--font); color: var(--color-text-light); pointer-events: none; }
+.zw-info-tip strong { display: block; font-size: 13px; color: var(--color-text); margin-bottom: 3px; }
