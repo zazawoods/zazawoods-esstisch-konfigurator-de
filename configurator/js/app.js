@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=accde716';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=accde716';
-import * as SolidOak from './solidoak.js?v=accde716';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=192a7b48';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=192a7b48';
+import * as SolidOak from './solidoak.js?v=192a7b48';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=accde716';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=192a7b48';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -5298,6 +5298,10 @@ class TableConfigurator {
     const metalLegs = [];
     const woodLegs  = [];
     tischgestellList.forEach((item, idx) => (isWoodTitle(item.title) ? woodLegs : metalLegs).push({ item, idx }));
+    // Eigentümer 2026-12-24: die klassischen U-, X-, A- und Trapez-Gestelle ans Ende der Metall-Liste.
+    const METAL_LAST = ['U Tischgestell (Satz)', 'U Tischgestell (M) (Satz)', 'U Tischgestell (schmal) (Satz)', 'X Tischgestell (Satz)', 'A Tischgestell (Satz)', 'Trapezium Tischgestell (Satz)'];
+    const lastKey = (o) => { const i = METAL_LAST.indexOf(o.item.title); return i < 0 ? 0 : 1 + i; };
+    metalLegs.sort((p, q) => lastKey(p) - lastKey(q)); // stabil: übrige Reihenfolge bleibt
     let html = '';
     if (metalLegs.length) {
       html += '<div class="leg-category-label">Metall</div>';
