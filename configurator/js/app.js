@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=bd24ba11';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=bd24ba11';
-import * as SolidOak from './solidoak.js?v=bd24ba11';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=16c6a5e2';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=16c6a5e2';
+import * as SolidOak from './solidoak.js?v=16c6a5e2';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=bd24ba11';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=16c6a5e2';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -330,7 +330,8 @@ function liveCompareAt(variantId) {
 }
 
 // 3D-Bein-Vorschaubilder (Swatches/Onderstel3D, gerendert aus den GLBs des Konfigurators).
-const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.search).get('thumbs') === '3d'; } catch (e) { return false; } })();
+// Freigegeben 2026-12-24: Standard an; ?thumbs=foto zeigt zum Vergleich die alten Fotos.
+const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.search).get('thumbs') !== 'foto'; } catch (e) { return true; } })();
 const LEG_3D_THUMBS = new Set(["A Tischgestell (Satz)", "Aeris Tischgestell", "Aeris Tischgestell aus Eichenholz", "Butterfly Tischbeine aus Eichenholz (Satz) (A)", "Butterfly Tischgestell (Satz)", "Doppel V-Tischgestell", "Drone Tischbeine (Satz)", "Felix Tischgestell", "Halbrunde Tischbeine aus Eichenholz (Satz) (A)", "Konische Holzsäule aus Eichenholz", "Konisches Spidertischgestell", "Konisches Spidertischgestell aus Eichenholz", "Ovale Holzsäule aus Stäbchenholz, Eiche", "Ovale Tischgestelle aus Eiche-Stäbchenholz (Satz)", "Runde Holzsäule aus Eichenholz (Satz)", "Runde Holzsäule aus Stäbchenholz, Eiche", "Spider Gestell (rund)", "Spider Gestell - Schmal (Rund)", "Spider Tischgestell (L)", "Spider Tischgestell (M)", "Spider Tischgestell (S)", "Stahlwangen Tischgestell (S) (Satz)", "Stahlwangen Tischgestell (Satz)", "Thorn Tischgestelle (Satz)", "Trapezium Tischgestell (Satz)", "U Tischgestell (M) (Satz)", "U Tischgestell (Satz)", "U Tischgestell (schmal) (Satz)", "V Tischgestell", "Vario Tischgestell", "X Tischgestell (Satz)"]);
 
 class TableConfigurator {
@@ -5273,7 +5274,6 @@ class TableConfigurator {
       const swatchSuffix = isWoodTitle(item.title) ? '.png' : '_bw.png';
       const swatchFile = encodeURIComponent(`${item.title}${swatchSuffix}`);
       // 3D-Renders aus den eigenen Modellen (Eigentümer 2026-12-24, Stil wie Bogade):
-      // nur mit ?thumbs=3d, bis sie freigegeben sind; sonst die bisherigen Fotos.
       const use3d = USE_3D_LEG_THUMBS && LEG_3D_THUMBS.has(item.title);
       const swatchSrc = use3d ? `Swatches/Onderstel3D/${encodeURIComponent(item.title + '.png')}` : `Swatches/Onderstel/${swatchFile}`;
       const swatch = `<img src="${swatchSrc}?v=${BUILD_VERSION}" alt="${item.title}" decoding="async" onerror="this.style.display='none';this.parentNode.insertAdjacentHTML('beforeend','&lt;svg viewBox=&quot;0 0 60 50&quot; fill=&quot;none&quot; stroke=&quot;currentColor&quot; stroke-width=&quot;1.5&quot; stroke-linecap=&quot;round&quot;&gt;&lt;line x1=&quot;5&quot; y1=&quot;6&quot; x2=&quot;55&quot; y2=&quot;6&quot;/&gt;&lt;line x1=&quot;15&quot; y1=&quot;6&quot; x2=&quot;15&quot; y2=&quot;46&quot;/&gt;&lt;line x1=&quot;45&quot; y1=&quot;6&quot; x2=&quot;45&quot; y2=&quot;46&quot;/&gt;&lt;/svg&gt;')"/>`;

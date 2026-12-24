@@ -4,7 +4,7 @@ const BASE_PATH = '..';
 
 // Single cache-bust across the whole app — bumped by the deploy script so all
 // static assets (JS, images, GLBs) invalidate together. Never edit by hand.
-export const BUILD_VERSION = 'bd24ba11';
+export const BUILD_VERSION = '16c6a5e2';
 
 export const TABLE_SHAPES = [
   {
