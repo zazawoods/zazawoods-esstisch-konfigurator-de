@@ -1630,3 +1630,11 @@ html, body {
 .viewer-controls-right { top: 20px; bottom: auto !important; }
 @media (max-width: 900px) { .viewer-controls { top: 14px; } .viewer-controls-right { top: 14px; right: 14px; } }
 .ar-label { font: 700 14px/1 var(--font); letter-spacing: 0.04em; }
+/* Mobil: die 4 Viewer-Knöpfe auf 80 % (Eigentümer 2026-12-24) */
+@media (max-width: 900px) {
+  .viewer-controls .viewer-btn, .viewer-controls-right .viewer-btn { width: 35px; height: 35px; }
+  .viewer-controls .viewer-btn svg, .viewer-controls-right .viewer-btn svg { width: 14px; height: 14px; }
+  .viewer-controls-right .ar-label { font-size: 11px; }
+  .viewer-controls { gap: 6px; }
+  .viewer-controls-right { gap: 8px; }
+}
