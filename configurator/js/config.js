@@ -4,7 +4,7 @@ const BASE_PATH = '..';
 
 // Single cache-bust across the whole app — bumped by the deploy script so all
 // static assets (JS, images, GLBs) invalidate together. Never edit by hand.
-export const BUILD_VERSION = '25efbc02';
+export const BUILD_VERSION = 'aba3e66b';
 
 export const TABLE_SHAPES = [
   {
@@ -196,6 +196,8 @@ export const POWDER_COAT_COLORS = [
 
 // Testversion (nur mit ?ral=1, Eigentümer 2026-12-24): 8 gängige RAL-Farben für Metallgestelle.
 // Noch nicht live: ohne ?ral=1 bleibt alles wie bisher (schwarz, Abschnitt ausgeblendet).
+// Aufpreis (Eigentümer 2026-12-24): Schwarz kostenlos, jede andere RAL-Farbe +145 €.
+export const RAL_SURCHARGE_CENTS = 14500;
 export const RAL_POWDER_COLORS = [
   { id: 'ral9005', name: 'Schwarz (RAL 9005)',      swatch: '#0e0e10' },
   { id: 'ral7016', name: 'Anthrazit (RAL 7016)',    swatch: '#383e42' },
@@ -203,8 +205,8 @@ export const RAL_POWDER_COLORS = [
   { id: 'ral9016', name: 'Weiß (RAL 9016)',     swatch: '#f1f0ea' },
   { id: 'ral1015', name: 'Elfenbein (RAL 1015)',    swatch: '#e6d2b5' },
   { id: 'ral8017', name: 'Braun (RAL 8017)', swatch: '#45322e' },
-  { id: 'ral5011', name: 'Stahlblau (RAL 5011)',        swatch: '#1a2b3c' },
-  { id: 'ral5014', name: 'Taubenblau (RAL 5014)',       swatch: '#606e8c' }
+  { id: 'ral6009', name: 'Tannengrün (RAL 6009)',       swatch: '#27352a' },
+  { id: 'ral7039', name: 'Quarzgrau (RAL 7039)',        swatch: '#6c6960' }
 ];
 
 export const DEFAULT_STATE = {

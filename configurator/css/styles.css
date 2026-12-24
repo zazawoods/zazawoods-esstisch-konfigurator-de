@@ -1608,3 +1608,7 @@ html, body {
 .zw-info-box h4 { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--color-text); }
 .zw-info-box p { margin: 0 0 14px; font-size: 13px; line-height: 1.45; color: var(--color-text-light); }
 .zw-info-box button { border: none; background: var(--color-accent); color: #fff; border-radius: 8px; padding: 8px 14px; font: 500 13px var(--font); cursor: pointer; float: right; }
+
+.shape-info-tile { border-style: dashed !important; }
+.info-i.info-i-sm { width: 26px; height: 26px; font-size: 14px; }
+.swatch-price { font-size: 10px; color: var(--color-accent); font-weight: 600; margin-top: -4px; }

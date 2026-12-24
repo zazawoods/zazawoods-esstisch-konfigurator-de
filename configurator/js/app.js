@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=25efbc02';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=25efbc02';
-import * as SolidOak from './solidoak.js?v=25efbc02';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, RAL_SURCHARGE_CENTS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=aba3e66b';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=aba3e66b';
+import * as SolidOak from './solidoak.js?v=aba3e66b';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=25efbc02';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=aba3e66b';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -337,7 +337,8 @@ const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get(
 const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
 const ZW_INFO_TEXTS = {
   legs: ['Weitere Tischgestelle', 'Alle weiteren Modelle und Formen von Tischgestellen sind auf Anfrage möglich. Sprechen Sie uns gerne an.'],
-  ral: ['Weitere RAL-Farben', 'Alle weiteren RAL-Farben sind auf Anfrage möglich. Sprechen Sie uns gerne an.']
+  ral: ['Weitere RAL-Farben', 'Alle weiteren RAL-Farben sind auf Anfrage möglich. Sprechen Sie uns gerne an.'],
+  shape: ['Ihre Wunschform', 'Neben diesen Formen fertigen wir jede andere Tischform nach Ihren Vorstellungen. Sprechen Sie uns gerne an.']
 };
 function zwShowInfo(key) {
   const t = ZW_INFO_TEXTS[key]; if (!t) return;
@@ -4875,7 +4876,7 @@ class TableConfigurator {
         ${shape.icon}
         <span>${shape.name}</span>
       </button>
-    `).join('');
+    `).join('') + (RAL_TEST ? '<button type="button" class="shape-option shape-info-tile" data-zw-info="shape"><span class="info-i info-i-sm">i</span><span>Eigene Form</span></button>' : '');
 
     grid.addEventListener('click', (e) => {
       const btn = e.target.closest('.shape-option');
@@ -5629,6 +5630,7 @@ class TableConfigurator {
               data-powder="${color.id}">
         <div class="swatch-circle" style="background-color: ${color.swatch}"></div>
         <span class="swatch-name">${color.name}</span>
+        ${RAL_TEST && color.id !== 'ral9005' ? `<span class="swatch-price">+€${RAL_SURCHARGE_CENTS / 100}</span>` : ''}
       </button>
     `).join('') + (RAL_TEST ? '<button type="button" class="swatch-info-btn" data-zw-info="ral"><div class="swatch-circle">i</div><span class="swatch-name">Weitere RAL-Farben</span></button>' : '');
     this.updateLegColorHeader();
@@ -6772,6 +6774,10 @@ class TableConfigurator {
       } else if (behandlungAddon && livePrice(behandlungAddon.variantId, behandlungAddon.price)) { // live shop price wins (Deep Black 140 / Yakisugi 260) even if bundled price is 0
         addLine(behandlungAddon.variantId, behandlungAddon.price);
       }
+      // Testversion ?ral=1: RAL-Farbe am Metallgestell, Schwarz kostenlos, sonst +145 € (noch nicht im Warenkorb).
+      const ralLeg = this.legObjects[this.activeLegIndex];
+      this._ralSurcharge = (RAL_TEST && ralLeg && !ralLeg.isWood && this.state.powderCoat !== 'ral9005') ? RAL_SURCHARGE_CENTS : 0;
+      if (this._ralSurcharge) { total += this._ralSurcharge; compareTotal += this._ralSurcharge; }
       this._selectedVariants = {
         base: baseVariant?.id,
         edge: edgeAddon?.variantId,
