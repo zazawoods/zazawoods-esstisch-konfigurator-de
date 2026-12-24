@@ -4,7 +4,7 @@ const BASE_PATH = '..';
 
 // Single cache-bust across the whole app — bumped by the deploy script so all
 // static assets (JS, images, GLBs) invalidate together. Never edit by hand.
-export const BUILD_VERSION = '16c6a5e2';
+export const BUILD_VERSION = 'accde716';
 
 export const TABLE_SHAPES = [
   {
@@ -192,6 +192,19 @@ export const POWDER_COAT_COLORS = [
   { id: 'bronze',       name: 'Bronze',          swatch: '#6b5a3e' },
   { id: 'champagne',    name: 'Champagner',      swatch: '#c9b98a' },
   { id: 'white',        name: 'Weiß',            swatch: '#f5f5f0' }
+];
+
+// Testversion (nur mit ?ral=1, Eigentümer 2026-12-24): 8 gängige RAL-Farben für Metallgestelle.
+// Noch nicht live: ohne ?ral=1 bleibt alles wie bisher (schwarz, Abschnitt ausgeblendet).
+export const RAL_POWDER_COLORS = [
+  { id: 'ral9005', name: 'Schwarz (RAL 9005)',      swatch: '#0e0e10' },
+  { id: 'ral7016', name: 'Anthrazit (RAL 7016)',    swatch: '#383e42' },
+  { id: 'ral7035', name: 'Lichtgrau (RAL 7035)',        swatch: '#c5c7c4' },
+  { id: 'ral9016', name: 'Weiß (RAL 9016)',     swatch: '#f1f0ea' },
+  { id: 'ral1015', name: 'Elfenbein (RAL 1015)',    swatch: '#e6d2b5' },
+  { id: 'ral8017', name: 'Braun (RAL 8017)', swatch: '#45322e' },
+  { id: 'ral5011', name: 'Stahlblau (RAL 5011)',        swatch: '#1a2b3c' },
+  { id: 'ral5014', name: 'Taubenblau (RAL 5014)',       swatch: '#606e8c' }
 ];
 
 export const DEFAULT_STATE = {

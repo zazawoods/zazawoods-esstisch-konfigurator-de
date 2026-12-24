@@ -5,9 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { USDZExporter } from 'three/addons/exporters/USDZExporter.js';
-import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=16c6a5e2';
-import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=16c6a5e2';
-import * as SolidOak from './solidoak.js?v=16c6a5e2';
+import { TABLE_SHAPES, MATERIAL_TYPES, EDGE_OPTIONS, POWDER_COAT_COLORS, RAL_POWDER_COLORS, DEFAULT_STATE, BUILD_VERSION } from './config.js?v=accde716';
+import { OAK_PHOTO_SIZE_M, OAK_LAMELLAS } from './oak-lamellas.js?v=accde716';
+import * as SolidOak from './solidoak.js?v=accde716';
 
 // De koppen (±X) vangen minder studiolicht dan de zijkanten (±Z); dit bakt het
 // gemeten helderheidsverschil in het kopshout-canvas zodat beide gelijk ogen.
@@ -274,7 +274,7 @@ function findBaseVariant(product, shape, state) {
   return product.baseVariants.find(v => (v.opt1||'').startsWith(lenPrefix)) || product.baseVariants[0];
 }
 
-import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=16c6a5e2';
+import { fetchAllPrices, formatPrice, getCachedTotal, setCachedTotal, fetchLivePrices } from './shopify.js?v=accde716';
 
 // Live shop prices (variantId → { p: priceCents, c?: compareAtCents }), loaded
 // from /api/live-prices at startup. Null until loaded; empty {} if unavailable.
@@ -332,6 +332,9 @@ function liveCompareAt(variantId) {
 // 3D-Bein-Vorschaubilder (Swatches/Onderstel3D, gerendert aus den GLBs des Konfigurators).
 // Freigegeben 2026-12-24: Standard an; ?thumbs=foto zeigt zum Vergleich die alten Fotos.
 const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.search).get('thumbs') !== 'foto'; } catch (e) { return true; } })();
+// RAL-Testversion: nur mit ?ral=1 (noch nicht live).
+const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get('ral') === '1'; } catch (e) { return false; } })();
+const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
 const LEG_3D_THUMBS = new Set(["A Tischgestell (Satz)", "Aeris Tischgestell", "Aeris Tischgestell aus Eichenholz", "Butterfly Tischbeine aus Eichenholz (Satz) (A)", "Butterfly Tischgestell (Satz)", "Doppel V-Tischgestell", "Drone Tischbeine (Satz)", "Felix Tischgestell", "Halbrunde Tischbeine aus Eichenholz (Satz) (A)", "Konische Holzsäule aus Eichenholz", "Konisches Spidertischgestell", "Konisches Spidertischgestell aus Eichenholz", "Ovale Holzsäule aus Stäbchenholz, Eiche", "Ovale Tischgestelle aus Eiche-Stäbchenholz (Satz)", "Runde Holzsäule aus Eichenholz (Satz)", "Runde Holzsäule aus Stäbchenholz, Eiche", "Spider Gestell (rund)", "Spider Gestell - Schmal (Rund)", "Spider Tischgestell (L)", "Spider Tischgestell (M)", "Spider Tischgestell (S)", "Stahlwangen Tischgestell (S) (Satz)", "Stahlwangen Tischgestell (Satz)", "Thorn Tischgestelle (Satz)", "Trapezium Tischgestell (Satz)", "U Tischgestell (M) (Satz)", "U Tischgestell (Satz)", "U Tischgestell (schmal) (Satz)", "V Tischgestell", "Vario Tischgestell", "X Tischgestell (Satz)"]);
 
 class TableConfigurator {
@@ -522,8 +525,8 @@ class TableConfigurator {
     }
     if (params.has('powder')) {
       const pwId = params.get('powder');
-      if (POWDER_COAT_COLORS.find(p => p.id === pwId || p.name.toLowerCase() === pwId.toLowerCase())) {
-        const match = POWDER_COAT_COLORS.find(p => p.id === pwId || p.name.toLowerCase() === pwId.toLowerCase());
+      if (powderList().find(p => p.id === pwId || p.name.toLowerCase() === pwId.toLowerCase())) {
+        const match = powderList().find(p => p.id === pwId || p.name.toLowerCase() === pwId.toLowerCase());
         this.state.powderCoat = match.id;
       }
     }
@@ -567,6 +570,7 @@ class TableConfigurator {
     const legTitle = s.zwLegName || leg?.displayName;
     if (legTitle && s.userPickedLeg) params.set('leg', legTitle);
     params.set('powder', s.powderCoat);
+    if (RAL_TEST) params.set('ral', '1');
     if (s.userPickedBehandlung && s.behandlungTitle) params.set('behandlung', s.behandlungTitle);
     if (s.productHandle) params.set('product', s.productHandle);
     if (s.variant && s.variant !== 'a') params.set('variant', s.variant);
@@ -2982,6 +2986,7 @@ class TableConfigurator {
 
   updatePowderSectionVisibility() {
     const section = document.getElementById('leg-powder-section');
+    if (RAL_TEST && section) section.style.display = '';
     const activeLeg = this.legObjects[this.activeLegIndex];
     if (activeLeg && activeLeg.isWood) {
       section.classList.add('hidden');
@@ -3342,9 +3347,10 @@ class TableConfigurator {
           envMapIntensity: 0.9
         })
       : new THREE.MeshStandardMaterial({
-          color: new THREE.Color((POWDER_COAT_COLORS.find(c => c.id === this.state.powderCoat) || {swatch:'#1a1a1a'}).swatch),
-          roughness: 0.35,
-          metalness: 0.6,
+          color: new THREE.Color((powderList().find(c => c.id === this.state.powderCoat) || powderList()[0] || {swatch:'#1a1a1a'}).swatch),
+          // RAL-Pulverlack ist matt und nicht metallisch; der bisherige Look bleibt ohne ?ral=1 unverändert.
+          roughness: RAL_TEST ? 0.55 : 0.35,
+          metalness: RAL_TEST ? 0.12 : 0.6,
           envMapIntensity: 0.5
         });
 
@@ -5577,7 +5583,8 @@ class TableConfigurator {
 
   renderPowderSwatches() {
     const container = document.getElementById('powder-swatches');
-    container.innerHTML = POWDER_COAT_COLORS.map(color => `
+    if (RAL_TEST && !powderList().find(c => c.id === this.state.powderCoat)) this.state.powderCoat = powderList()[0].id;
+    container.innerHTML = powderList().map(color => `
       <button class="swatch ${color.id === this.state.powderCoat ? 'active' : ''}"
               data-powder="${color.id}">
         <div class="swatch-circle" style="background-color: ${color.swatch}"></div>
@@ -6589,7 +6596,7 @@ class TableConfigurator {
     if (!shape || !matType) return;
     const color = matType.colors.find(c => c.id === this.state.color);
     const edge = EDGE_OPTIONS.find(e => e.id === this.state.edge);
-    const powder = POWDER_COAT_COLORS.find(c => c.id === this.state.powderCoat);
+    const powder = powderList().find(c => c.id === this.state.powderCoat);
 
     const activeLeg = this.legObjects[this.activeLegIndex];
     let legLabel = '';
