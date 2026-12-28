@@ -1,0 +1,255 @@
+// ─── Interieur-Ansicht (Testversion, nur mit ?interieur=1 sichtbar) ─────────
+// Macht aus der gewählten Konfiguration ein realistisches Wohnraumfoto.
+// Der Prompt entsteht komplett hier auf dem Server aus festen Listen; aus dem
+// Browser kommen nur IDs und der 3D-Schnappschuss, nie freier Text.
+//
+// Railway-Variablen:
+//   GEMINI_API_KEY        Pflicht für echte Bilder (ohne: nur Beispielbilder)
+//   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
+//   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 100)
+//   INTERIOR_IP_LIMIT     Bilder pro Besucher und Tag (Standard 10)
+const express = require('express');
+const { createHash } = require('crypto');
+const { existsSync, readFileSync } = require('fs');
+const { readFile, writeFile, mkdir } = require('fs/promises');
+const path = require('path');
+
+const ROOT = path.join(__dirname, '..');
+const CACHE_DIR = '/tmp/interior';
+const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
+const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
+const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 100);
+const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 10);
+const PROMPT_VERSION = 1; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+
+const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const SHAPES = {
+  'rectangle': 'rectangle with four straight sides',
+  'oval': 'ellipse (true oval)',
+  'danish-oval': 'soft barrel shape: long sides bow outwards in a gentle arc, the two ends are short and nearly straight, corners are rounded',
+  'round': 'perfect circle',
+  'organic': 'asymmetric organic pebble shape',
+  'bootsform': 'boat shape: almost a rectangle, all sides bow very slightly outwards, corners stay crisp',
+  'halfrond': 'stadium shape: two straight parallel long sides and full semicircular ends'
+};
+const EDGES = {
+  standaard: 'straight square edge',
+  facet: 'Swiss edge: the underside is bevelled inwards so the visible edge looks slim',
+  boomstam: 'natural live edge along the two long sides, straight short ends'
+};
+const POWDER = {
+  black: 'matt black', anthracite: 'matt anthracite grey', bronze: 'matt dark bronze', champagne: 'champagne metallic', white: 'matt white',
+  ral9005: 'matt black (RAL 9005)', ral7016: 'matt anthracite (RAL 7016)', ral7035: 'matt light grey (RAL 7035)', ral9016: 'matt white (RAL 9016)',
+  ral1015: 'matt light ivory (RAL 1015)', ral8017: 'matt chocolate brown (RAL 8017)', ral6009: 'matt fir green (RAL 6009)', ral7039: 'matt quartz grey (RAL 7039)'
+};
+const STYLES = {
+  skandi: 'bright Scandinavian dining room, white walls, light floor, linen curtains, a few plants, soft daylight',
+  modern: 'contemporary German new-build dining room, plaster walls, large windows to a garden, calm neutral colours, natural daylight',
+  loft: 'industrial loft with exposed brick, concrete and black steel windows, warm wooden floor, daylight',
+  landhaus: 'modern country house dining room, warm white walls, wooden beams, natural stone floor, cosy late afternoon light'
+};
+
+// c = eine Basis in der Mitte, p = Paar an den Enden, s = drei Säulen
+const LEGS = {};
+const addLegs = (kind, wood, names) => names.forEach((n) => { LEGS[slug(n)] = { name: n, kind, wood }; });
+addLegs('c', false, ['Spider Tischgestell (S)', 'Spider Tischgestell (M)', 'Spider Tischgestell (L)', 'Konisches Spidertischgestell',
+  'V Tischgestell', 'Doppel V-Tischgestell', 'Vario Tischgestell', 'Aeris Tischgestell', 'Felix Tischgestell',
+  'Spider Gestell - Schmal (Rund)', 'Spider Gestell (rund)']);
+addLegs('c', true, ['Ovale Holzsäule aus Stäbchenholz, Eiche', 'Konische Holzsäule aus Eichenholz', 'Aeris Tischgestell aus Eichenholz',
+  'Konisches Spidertischgestell aus Eichenholz', 'Runde Holzsäule aus Stäbchenholz, Eiche']);
+addLegs('p', false, ['Thorn Tischgestelle (Satz)', 'Drone Tischbeine (Satz)', 'Butterfly Tischgestell (Satz)', 'Stahlwangen Tischgestell (Satz)',
+  'Stahlwangen Tischgestell (S) (Satz)', 'U Tischgestell (Satz)', 'U Tischgestell (M) (Satz)', 'U Tischgestell (schmal) (Satz)',
+  'X Tischgestell (Satz)', 'A Tischgestell (Satz)', 'Trapezium Tischgestell (Satz)']);
+addLegs('p', true, ['Ovale Tischgestelle aus Eiche-Stäbchenholz (Satz)', 'Butterfly Tischbeine aus Eichenholz (Satz) (A)',
+  'Halbrunde Tischbeine aus Eichenholz (Satz) (A)']);
+addLegs('s', true, ['Runde Holzsäule aus Eichenholz (Satz)']);
+
+// Farb-ID → Name + Musterbild, Namen aus config.js; Muster = verkleinerte Konfigurator-Texturen.
+const COLORS = {};
+{
+  const src = readFileSync(path.join(ROOT, 'configurator', 'js', 'config.js'), 'utf8');
+  const re = /\{ id: '([\w-]+)',\s*name: '([^']+)',\s*file: `[^`]*`,\s*swatchImg: `\$\{BASE_PATH\}\/(configurator\/textures\/oak-swatch\/[^`]+)`/g;
+  let m;
+  while ((m = re.exec(src))) COLORS[m[1]] = { name: m[2], file: path.join(__dirname, 'colors', `${m[1]}.jpg`) };
+}
+
+const BEISPIELE = [
+  { shape: 'halfrond', leg: 'ovale-holzsaeule-aus-staebchenholz-eiche', color: 'natural', file: 'ovale-saeule.jpg' },
+  { shape: 'rectangle', leg: 'butterfly-tischbeine-aus-eichenholz-satz-a', color: 'chocolate', file: 'butterfly.jpg' },
+  { shape: 'rectangle', leg: 'thorn-tischgestelle-satz', color: 'pure', powder: 'anthracite', file: 'thorn.jpg' }
+];
+
+function parseConfig(b) {
+  if (!b || typeof b !== 'object') return null;
+  const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+  const leg = slug(String(b.leg || '').slice(0, 120));
+  const L = Math.round(Number(b.length)), W = Math.round(Number(b.width)), T = Number(b.thickness);
+  if (!has(SHAPES, b.shape) || !has(COLORS, b.color) || !has(EDGES, b.edge) || !has(STYLES, b.style) || !has(LEGS, leg)) return null;
+  if (!(L >= 80 && L <= 500) || !(W >= 60 && W <= 250) || !(T >= 1 && T <= 12)) return null;
+  const powder = has(POWDER, b.powder) ? b.powder : 'black';
+  return { shape: b.shape, color: b.color, edge: b.edge, style: b.style, leg, length: L, width: W, thickness: T,
+    powder: LEGS[leg].wood ? null : powder };
+}
+
+function buildPrompt(c) {
+  const leg = LEGS[c.leg], round = c.shape === 'round';
+  const position = {
+    c: 'The base is exactly ONE single piece standing in the centre under the tabletop. Never split it into two bases and never add extra legs.',
+    p: 'The base is a PAIR: exactly two identical bases, one near each short end, with open space between them.',
+    s: 'The base is a set of exactly THREE separate round columns arranged in a triangle, as in the round-table views of image 2.'
+  }[leg.kind];
+  const colour = leg.wood
+    ? `The base is solid oak in exactly the same oil finish as the tabletop (${COLORS[c.color].name}, image 3), even though image 2 shows another oak tone. No black or metal parts are visible.`
+    : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
+  const chairs = round ? 'Matching chairs stand evenly around the table.'
+    : leg.kind === 'p' ? 'Matching chairs stand only along the two long sides, none at the short ends.'
+      : 'Matching chairs stand around the table.';
+  return [
+    'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
+    '',
+    'REFERENCE IMAGES',
+    'Image 1: 3D preview of the exact table. Use it for the tabletop outline, the proportions and the position of the base.',
+    'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins.',
+    'Image 3: colour sample of the oiled oak surface.',
+    '',
+    'TABLETOP',
+    `Shape: ${SHAPES[c.shape]}.`,
+    round ? `Diameter ${c.length} cm, ${c.thickness} cm thick, total height 76 cm.` : `Size ${c.length} x ${c.width} cm, ${c.thickness} cm thick, total height 76 cm.`,
+    `Edge: ${EDGES[c.edge]}.`,
+    `Solid oak, matt oil finish "${COLORS[c.color].name}": match the colour and brightness of image 3 closely. Do not guess the colour from its name.`,
+    '',
+    'BASE (highest priority)',
+    `${position} Keep the number of legs, angles, thickness and proportions of image 2. Do not redesign, simplify or replace it.`,
+    colour,
+    '',
+    'SCENE',
+    `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, three-quarter view. The whole table is in the frame.`,
+    `${chairs} The chairs leave the base clearly visible.`,
+    'The tabletop is completely empty: nothing lies or stands on it.',
+    'No people, no text, no logo, no watermark, no collage.'
+  ].join('\n');
+}
+
+// Bild aus der Antwort holen: letztes image-Element mit Base64-Daten.
+function findImage(node) {
+  let hit = null;
+  (function walk(n) {
+    if (!n || typeof n !== 'object') return;
+    if (typeof n.data === 'string' && n.data.length > 1000 && (n.type === 'image' || /^image\//.test(n.mime_type || ''))) hit = n;
+    for (const k of Object.keys(n)) walk(n[k]);
+  })(node && (node.output_image || node.steps || node.outputs) ? { a: node.steps, b: node.outputs, c: node.output_image } : null);
+  return hit;
+}
+
+async function callModel(c, snapshot) {
+  const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
+  const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
+  const body = JSON.stringify({
+    model: MODEL,
+    input: [{ type: 'text', text: buildPrompt(c) }, img(snapshot), img(legImg), img(colImg)],
+    response_format: { type: 'image', aspect_ratio: '16:9', image_size: '1K' }
+  });
+  let last = 'unbekannt';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const r = await fetch(API_URL, {
+        method: 'POST', body, signal: AbortSignal.timeout(90000),
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY }
+      });
+      const text = await r.text();
+      if (r.ok) {
+        const hit = findImage(JSON.parse(text));
+        if (hit) return Buffer.from(hit.data, 'base64');
+        last = 'Antwort ohne Bild';
+      } else {
+        last = `HTTP ${r.status} ${text.slice(0, 300)}`;
+        if (r.status < 500 && r.status !== 429) break; // falscher Key/Anfrage: kein zweiter Versuch
+      }
+    } catch (e) { last = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
+    if (attempt === 1) await new Promise((r) => setTimeout(r, 1500));
+  }
+  throw new Error(last);
+}
+
+const day = () => new Date().toISOString().slice(0, 10);
+let usage = { day: day(), total: 0, ip: new Map() };
+const inflight = new Map();
+
+function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image/webp' : 'image/jpeg'; }
+
+module.exports = function mountInterior(app) {
+  const live = () => !!process.env.GEMINI_API_KEY;
+
+  app.get('/api/interior/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ live: live(), model: MODEL });
+  });
+
+  app.get('/api/interior/image/:name', async (req, res) => {
+    const m = /^(demo-)?([a-z0-9-]+)\.jpg$/.exec(req.params.name);
+    if (!m) return res.status(400).end();
+    const file = m[1]
+      ? path.join(__dirname, 'demo', `${m[2]}.jpg`)
+      : path.join(CACHE_DIR, `${m[2]}.img`);
+    try {
+      const data = await readFile(file);
+      res.setHeader('Content-Type', mimeOf(data));
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.send(data);
+    } catch { res.status(404).end(); }
+  });
+
+  app.post('/api/interior', express.json({ limit: '3mb' }), async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const c = parseConfig(req.body && req.body.config);
+    if (!c) return res.status(400).json({ error: 'unsupported' });
+
+    if (!live()) {
+      const d = BEISPIELE.find((x) => x.shape === c.shape && x.leg === c.leg && x.color === c.color && (!x.powder || x.powder === c.powder));
+      if (d) return res.json({ url: `/api/interior/image/demo-${d.file}`, demo: true });
+      return res.status(503).json({ error: 'no_key' });
+    }
+
+    const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String((req.body && req.body.snapshot) || ''));
+    const snapshot = m ? Buffer.from(m[1], 'base64') : null;
+    if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
+
+    // "variant" 0-2: "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
+    const variant = Math.min(2, Math.max(0, num(req.body.variant, 0)));
+    const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, variant, c])).digest('hex').slice(0, 32);
+    const file = path.join(CACHE_DIR, `${id}.img`);
+    const url = `/api/interior/image/${id}.jpg`;
+    if (existsSync(file)) return res.json({ url, cached: true });
+
+    let job = inflight.get(id), ip = null;
+    if (!job) {
+      if (usage.day !== day()) usage = { day: day(), total: 0, ip: new Map() };
+      // Railway hängt die echte Besucher-IP hinten an x-forwarded-for an.
+      ip = String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
+      if ((usage.ip.get(ip) || 0) >= IP_LIMIT) return res.status(429).json({ error: 'ip_limit' });
+      if (usage.total >= DAILY_LIMIT) return res.status(429).json({ error: 'daily_limit' });
+      usage.total++;
+      usage.ip.set(ip, (usage.ip.get(ip) || 0) + 1);
+      const t0 = Date.now();
+      job = (async () => {
+        const buf = await callModel(c, snapshot);
+        await mkdir(CACHE_DIR, { recursive: true });
+        await writeFile(file, buf);
+        console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
+      })().finally(() => inflight.delete(id));
+      inflight.set(id, job);
+    }
+    try { await job; return res.json({ url }); }
+    catch (e) {
+      console.error('[interior] Fehler:', e.message);
+      if (ip) usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1)); // Fehlversuch zählt nicht für den Besucher
+      return res.status(502).json({ error: 'failed' });
+    }
+  });
+
+  app.use('/api/interior', (err, req, res, next) => res.status(err.status || 500).json({ error: 'bad_request' }));
+};
+module.exports._test = { parseConfig, buildPrompt, findImage, LEGS, COLORS };

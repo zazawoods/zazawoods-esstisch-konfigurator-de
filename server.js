@@ -434,6 +434,9 @@ app.get('/api/live-prices', async (req, res) => {
   });
 });
 
+// Interieur-Ansicht (Testversion, siehe interior/index.js)
+require('./interior')(app);
+
 // Serve static files from /configurator (HTML/CSS/JS: no-cache, must revalidate every request).
 // Mounted at BOTH "/" and "/configurator": index.html has <base href="/configurator/">, so the
 // app requests /configurator/css/..., /configurator/js/..., while /ar.html & friends live at root.
