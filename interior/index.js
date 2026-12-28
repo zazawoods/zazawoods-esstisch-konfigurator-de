@@ -207,7 +207,7 @@ function findImage(node) {
   return hit;
 }
 
-// Google-Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
+// Google-Guthaben leer oder Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
 let pauseBis = 0;
 
 async function callModel(c, snapshot, room, nr) {
@@ -235,7 +235,7 @@ async function callModel(c, snapshot, room, nr) {
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
-        if (r.status === 429 && /spend/i.test(text)) { pauseBis = Date.now() + 600000; break; }
+        if (/spend|credit|prepay|billing|balance/i.test(text)) { pauseBis = Date.now() + 600000; break; }
         if (r.status < 500 && r.status !== 429) break; // falscher Key/Anfrage: kein zweiter Versuch
       }
     } catch (e) { last = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
