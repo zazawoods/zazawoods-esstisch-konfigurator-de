@@ -8,7 +8,7 @@
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
 //   INTERIOR_MODEL        Standard gemini-nano-banana-3
-//   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
+//   INTERIOR_DAILY_LIMIT  Erstellungen pro Tag insgesamt, schützt das Guthaben (Standard 80, 0 = kein Limit)
 //   INTERIOR_THINKING     minimal | medium | high (Standard minimal: deutlich schneller)
 //   Limit pro Gerät und Anschluss: siehe limit.js. Jede Anfrage liefert BILDER = 2 Bilder.
 // Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
@@ -28,22 +28,22 @@ const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.goog
 const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-3';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THINKING) ? process.env.INTERIOR_THINKING : 'minimal';
-const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
+const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 10; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 11; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const SHAPES = {
-  'rectangle': 'rectangle with four straight sides',
-  'oval': 'ellipse (true oval)',
-  'danish-oval': 'soft barrel shape: long sides bow outwards in a gentle arc, the two ends are short and nearly straight, corners are rounded',
-  'round': 'perfect circle',
-  'organic': 'asymmetric organic pebble shape: one end is clearly broader and rounder, the other end tapers, one long side bulges more than the other, there are no straight sides and no corners',
-  'bootsform': 'boat shape: the long sides bow gently outwards, the short ends are slightly curved, corners softly rounded',
-  'halfrond': 'stadium shape: two straight parallel long sides and full semicircular ends'
+  'rectangle': 'Rechteck: rectangle with four straight sides',
+  'oval': 'Oval: ellipse (true oval)',
+  'danish-oval': 'Halboval: soft barrel shape: long sides bow outwards in a gentle arc, the two ends are short and nearly straight, corners are rounded',
+  'round': 'Rund: perfect circle',
+  'organic': 'Organisch: asymmetric organic pebble shape: one end is clearly broader and rounder, the other end tapers, one long side bulges more than the other, there are no straight sides and no corners',
+  'bootsform': 'Bootsform (boat shape): almost a rectangle, but the sides bow gently outwards. The four corners are clear and distinct, it is not an oval',
+  'halfrond': 'Halbrund: stadium shape: two straight parallel long sides and full semicircular ends'
 };
 const EDGES = {
   standaard: 'straight square edge',
@@ -105,7 +105,7 @@ const TON = {
   yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
 };
 // Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
-const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 10 to 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Planks of 15 cm width run along the whole length and are glued seamlessly: the joints are flush, without gaps or dark lines. Lively natural grain with cathedral patterns that differs from plank to plank.';
 const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
 const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
@@ -153,6 +153,15 @@ function buildPrompt(c, room, nr = 0) {
     schwarz ? `THE TABLE IS BLACK. The whole tabletop${leg.wood ? ' and the wooden base are' : ' is'} ${ton}. A brown, grey-brown or natural wood tabletop is wrong.`
       : `The customer chose the wood colour "${name}": ${ton}.`,
     schwarz ? '' : 'THE TABLETOP SHOWS KNOTS WITH BLACK FILLER: 10 to 15 clearly visible oak knots spread over the whole visible surface, their holes and cracks filled with black filler flush with the surface, plus a few thin black filled cracks along the grain, exactly like in image 3. A tabletop without visible black-filled knots is wrong.',
+    '',
+    // Feste Regeln der Firma, aus dem Google-Flow-Projekt übernommen. Gelten für jedes Bild gleich.
+    'FIXED RULES OF THE MANUFACTURER (they apply to every photo, without exception)',
+    `1. This table: shape ${SHAPES[c.shape].split(':')[0]}, colour "${name}", base "${leg.name}". Every base has a fixed name and a fixed design. Take the design only from image 2.`,
+    '2. Never change the shape, number, thickness, angle or proportions of the legs and never invent a new base.',
+    leg.wood ? '3. A wooden base always has exactly the colour of the tabletop: same oak, same oil. Never black, white or metal.' : '3. A metal base may differ from image 2 only in its colour, never in its shape.',
+    leg.kind === 'c' ? '4. ONE base in the centre stays ONE base. Never turn it into two.' : leg.kind === 'p' ? '4. TWO identical bases, one near each end. Chairs stand only along the long sides, never at the short ends.' : '4. The number of columns is fixed, see BASE.',
+    '5. Nothing lies or stands on the tabletop.',
+    '6. The lower part of the table is well visible, the chairs do not hide the base. All chairs in the photo are the same model in the same colour.',
     '',
     'REFERENCE IMAGES',
     'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
@@ -209,10 +218,11 @@ function findImage(node) {
 
 // Google-Guthaben leer oder Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
 let pauseBis = 0;
+const verbrauch = []; // letzte Token-Angaben von Google, zur Kostenkontrolle
 // Holländischer Shop: Knopf erst nach dem Schlusstest einschalten (true).
 const NL_AN = false;
 // Guthaben leer am 28.12.2026: Knopf ausgeschaltet, bis wieder aufgeladen ist (dann false).
-const PAUSE = true;
+const PAUSE = !process.env.INTERIOR_TEST_AN && true;
 
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
@@ -233,6 +243,7 @@ async function callModel(c, snapshot, room, nr) {
       });
       const text = await r.text();
       console.log(`[interior] API ${Date.now() - t1} ms, ${THINKING}, Versuch ${attempt}, HTTP ${r.status}`);
+      if (r.ok) try { const u = JSON.parse(text).usage; verbrauch.push(u); if (verbrauch.length > 50) verbrauch.shift(); console.log('[interior] Verbrauch', JSON.stringify(u)); } catch { /* nur Protokoll */ }
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
         if (hit) return await stempeln(Buffer.from(hit.data, 'base64'));
@@ -287,12 +298,12 @@ function take(ip) {
 const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.set(ip, n); else running.delete(ip); };
 
 // Angaben zum Bild für die Galerie, nichts über den Besucher. Die Galerie übersetzt die IDs.
-// Beide Bilder gleichzeitig. Misslingt nur eines, bekommt der Kunde das andere.
-async function beide(f) {
-  const erg = await Promise.allSettled([...Array(BILDER).keys()].map(async (i) => f(i)));
+// Die gewünschten Bilder gleichzeitig. Misslingt nur eines, bekommt der Kunde das andere.
+async function beide(f, welche) {
+  const erg = await Promise.allSettled(welche.map(async (i) => f(i)));
   const gut = erg.filter((x) => x.status === 'fulfilled').map((x) => x.value);
   if (!gut.length) throw erg[0].reason;
-  if (gut.length < BILDER) console.warn('[interior] nur ein Bild:', erg.find((x) => x.status === 'rejected').reason.message);
+  if (gut.length < welche.length) console.warn('[interior] nur ein Bild:', erg.find((x) => x.status === 'rejected').reason.message);
   return gut;
 }
 
@@ -302,7 +313,7 @@ module.exports = function mountInterior(app) {
   archiv.mount(app, mimeOf);
   archiv.onDelete((id) => unlink(path.join(CACHE_DIR, `${id}.img`)).catch(() => {}));
   const live = () => !!process.env.GEMINI_API_KEY;
-  require('./studio')(app, findImage);
+  require('./studio')(app, findImage, verbrauch);
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -344,17 +355,21 @@ module.exports = function mountInterior(app) {
     if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
 
     // Tageslimit: hier reservieren, bei jeder erfolglosen Antwort zurückgeben.
-    const key = limit.keys(req, ipOf(req)), voll = limit.reserve(key);
+    // Spart Geld: Das Fenster holt erst Bild 0. Bild 1 (zweite Ansicht) entsteht nur, wenn der Kunde es
+    // öffnet, und zählt nicht extra. Ohne "bild" kommen beide auf einmal.
+    const welche = req.body.bild === 0 ? [0] : req.body.bild === 1 ? [1] : [0, 1];
+    const key = limit.keys(req, ipOf(req)), gratis = req.body.bild === 1 && limit.zweites(key);
+    const voll = gratis ? null : limit.reserve(key);
     if (voll) return res.status(429).json(voll);
     const json = res.json.bind(res);
-    res.json = (o) => { if (res.statusCode !== 200) limit.release(key); return json(res.statusCode === 200 ? { ...o, ...limit.state(key) } : o); };
+    res.json = (o) => { if (res.statusCode !== 200) (gratis ? limit.zweitesZurueck : limit.release)(key); return json(res.statusCode === 200 ? { ...o, ...limit.state(key) } : o); };
 
     // Eigener Raum: Ergebnis geht direkt zurück, ohne öffentliche URL. Solche Bilder werden nie gespeichert (so steht es auch in der Datenschutzerklärung).
     if (room) {
       const who = ipOf(req), full = take(who), t0 = Date.now();
       if (full) return res.status(429).json({ error: full });
       try {
-        const bufs = await beide((i) => callModel(c, snapshot, room, i));
+        const bufs = await beide((i) => callModel(c, snapshot, room, i), welche);
         console.log(`[interior] ok ${Date.now() - t0} ms, eigener Raum ${room.ratio}, ${bufs.length} Bilder, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
         const urls = bufs.map((b) => `data:${mimeOf(b)};base64,${b.toString('base64')}`);
         return res.json({ url: urls[0], urls });
@@ -366,7 +381,7 @@ module.exports = function mountInterior(app) {
 
     // "variant" zählt die Anfragen zum selben Tisch und Stil. Jede hat BILDER eigene Bilder, die cachebar bleiben.
     const runde = Math.min(9, Math.max(0, num(req.body.variant, 0)));
-    const ids = [...Array(BILDER).keys()].map((i) => createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, runde * BILDER + i, c])).digest('hex').slice(0, 32));
+    const ids = welche.map((i) => createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, runde * BILDER + i, c])).digest('hex').slice(0, 32));
     const url = (id) => `/api/interior/image/${id}.jpg`;
     const fertig = (id) => existsSync(path.join(CACHE_DIR, `${id}.img`)) || archiv.lookup(id);
     if (ids.every(fertig)) return res.json({ url: url(ids[0]), urls: ids.map(url), cached: true });
@@ -393,7 +408,7 @@ module.exports = function mountInterior(app) {
       return inflight.get(id);
     };
     try {
-      const da = await beide((i) => eines(ids[i], i));
+      const da = await beide((i) => eines(ids[welche.indexOf(i)], i), welche);
       return res.json({ url: url(da[0]), urls: da.map(url) });
     } catch (e) {
       console.error('[interior] Fehler:', e.message);
