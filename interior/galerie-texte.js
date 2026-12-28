@@ -3,7 +3,7 @@
 window.ZW_TEXTE = {
   en: {
     _name: 'English', _locale: 'en-GB',
-    titel: 'Gallery', sprache: 'Language', benutzer: 'User name', passwort: 'Password or code', anmelden: 'Log in', abmelden: 'Log out', aktualisieren: 'Refresh',
+    titel: 'Gallery', sprache: 'Language', aktualisieren: 'Refresh',
     alle: 'All', favoriten: 'Favorites', anzeigen: 'Show', von: 'From', bis: 'To', datumWeg: 'Clear dates',
     alleWaehlen: 'Select all', alleLaden: 'Download all', zeitraumLaden: 'Download period', favLaden: 'Download favorites', mehr: 'Show more',
     anzahl: 'Photos: {n}', anzahlVon: 'Photos: {n} of {m}', frei: 'Free space: {g} GB',
@@ -12,14 +12,14 @@ window.ZW_TEXTE = {
     vorher: 'Previous photo', nachher: 'Next photo', groesser: 'Zoom in', kleiner: 'Zoom out', position: '{i} of {n}', ohneDatum: 'No date', foto: 'Table photo',
     leer: 'No photos yet. They appear here automatically as soon as a customer creates an image.', nichts: 'There are no photos in this period or section.',
     keinDisk: 'The storage volume is not connected: photos are currently not being saved.', offline: 'No connection to the server.',
-    falsch: 'Wrong user name or password.', warten: 'Too many failed attempts. Login is locked for now. Please try again later.', einrichten: 'No access has been set up yet. Add the variables FOTOS_PASSWORT_ADMIN and FOTOS_CODE_DEVELOPER in Railway.', fehler: 'That did not work. Please try again.',
+    fehler: 'That did not work. Please try again.',
     form: { 'rectangle': 'Rectangular', 'oval': 'Oval', 'danish-oval': 'Danish oval', 'round': 'Round', 'organic': 'Organic', 'bootsform': 'Boat-shaped', 'halfrond': 'Rounded ends' },
     kante: { standaard: 'Straight edge', facet: 'Swiss edge', boomstam: 'Live edge' },
     stil: { skandi: 'Scandinavian', modern: 'Modern', loft: 'Industrial loft', landhaus: 'Country house' }
   },
   nl: {
     _name: 'Nederlands', _locale: 'nl-NL',
-    titel: 'Galerij', sprache: 'Taal', benutzer: 'Gebruikersnaam', passwort: 'Wachtwoord of code', anmelden: 'Inloggen', abmelden: 'Uitloggen', aktualisieren: 'Vernieuwen',
+    titel: 'Galerij', sprache: 'Taal', aktualisieren: 'Vernieuwen',
     alle: 'Alle', favoriten: 'Favorieten', anzeigen: 'Tonen', von: 'Van', bis: 'Tot en met', datumWeg: 'Datums wissen',
     alleWaehlen: 'Alles selecteren', alleLaden: 'Alles downloaden', zeitraumLaden: 'Periode downloaden', favLaden: 'Favorieten downloaden', mehr: 'Meer tonen',
     anzahl: 'Foto’s: {n}', anzahlVon: 'Foto’s: {n} van {m}', frei: 'Vrije ruimte: {g} GB',
@@ -28,14 +28,14 @@ window.ZW_TEXTE = {
     vorher: 'Vorige foto', nachher: 'Volgende foto', groesser: 'Inzoomen', kleiner: 'Uitzoomen', position: '{i} van {n}', ohneDatum: 'Geen datum', foto: 'Foto van de tafel',
     leer: 'Nog geen foto’s. Ze verschijnen hier vanzelf zodra een klant een afbeelding maakt.', nichts: 'Er zijn geen foto’s in deze periode of dit onderdeel.',
     keinDisk: 'De opslagruimte is niet gekoppeld: foto’s worden nu niet opgeslagen.', offline: 'Geen verbinding met de server.',
-    falsch: 'Onjuiste gebruikersnaam of onjuist wachtwoord.', warten: 'Te veel mislukte pogingen. Inloggen is tijdelijk geblokkeerd. Probeer het later opnieuw.', einrichten: 'Er is nog geen toegang ingesteld. Voeg in Railway de variabelen FOTOS_PASSWORT_ADMIN en FOTOS_CODE_DEVELOPER toe.', fehler: 'Dat is niet gelukt. Probeer het opnieuw.',
+    fehler: 'Dat is niet gelukt. Probeer het opnieuw.',
     form: { 'rectangle': 'Rechthoek', 'oval': 'Ovaal', 'danish-oval': 'Deens ovaal', 'round': 'Rond', 'organic': 'Organisch', 'bootsform': 'Bootvorm', 'halfrond': 'Halfrond' },
     kante: { standaard: 'Rechte kant', facet: 'Schuine kant', boomstam: 'Boomstamkant' },
     stil: { skandi: 'Scandinavisch', modern: 'Modern', loft: 'Industriële loft', landhaus: 'Landelijk' }
   },
   de: {
     _name: 'Deutsch', _locale: 'de-DE',
-    titel: 'Galerie', sprache: 'Sprache', benutzer: 'Benutzername', passwort: 'Passwort oder Code', anmelden: 'Anmelden', abmelden: 'Abmelden', aktualisieren: 'Aktualisieren',
+    titel: 'Galerie', sprache: 'Sprache', aktualisieren: 'Aktualisieren',
     alle: 'Alle', favoriten: 'Favoriten', anzeigen: 'Anzeigen', von: 'Von', bis: 'Bis', datumWeg: 'Datum zurücksetzen',
     alleWaehlen: 'Alle auswählen', alleLaden: 'Alle herunterladen', zeitraumLaden: 'Zeitraum herunterladen', favLaden: 'Favoriten herunterladen', mehr: 'Mehr anzeigen',
     anzahl: 'Fotos: {n}', anzahlVon: 'Fotos: {n} von {m}', frei: 'Freier Speicher: {g} GB',
@@ -44,14 +44,14 @@ window.ZW_TEXTE = {
     vorher: 'Vorheriges Foto', nachher: 'Nächstes Foto', groesser: 'Vergrößern', kleiner: 'Verkleinern', position: '{i} von {n}', ohneDatum: 'Ohne Datum', foto: 'Tischfoto',
     leer: 'Noch keine Fotos. Sie erscheinen hier automatisch, sobald ein Kunde ein Bild erstellt.', nichts: 'In diesem Zeitraum oder Bereich gibt es keine Fotos.',
     keinDisk: 'Der Speicher ist nicht verbunden: Fotos werden derzeit nicht gespeichert.', offline: 'Keine Verbindung zum Server.',
-    falsch: 'Benutzername oder Passwort ist falsch.', warten: 'Zu viele Fehlversuche. Die Anmeldung ist vorübergehend gesperrt. Bitte später noch einmal versuchen.', einrichten: 'Es ist noch kein Zugang eingerichtet. Bitte in Railway die Variablen FOTOS_PASSWORT_ADMIN und FOTOS_CODE_DEVELOPER anlegen.', fehler: 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
+    fehler: 'Das hat nicht geklappt. Bitte noch einmal versuchen.',
     form: { 'rectangle': 'Rechteck', 'oval': 'Oval', 'danish-oval': 'Halboval', 'round': 'Rund', 'organic': 'Organisch', 'bootsform': 'Bootsform', 'halfrond': 'Halbrund' },
     kante: { standaard: 'Gerade Kante', facet: 'Schweizer Kante', boomstam: 'Baumstammkante' },
     stil: { skandi: 'Skandinavisch', modern: 'Modern', loft: 'Industrial Loft', landhaus: 'Landhaus' }
   },
   ru: {
     _name: 'Русский', _locale: 'ru-RU',
-    titel: 'Галерея', sprache: 'Язык', benutzer: 'Имя пользователя', passwort: 'Пароль или код', anmelden: 'Войти', abmelden: 'Выйти', aktualisieren: 'Обновить',
+    titel: 'Галерея', sprache: 'Язык', aktualisieren: 'Обновить',
     alle: 'Все', favoriten: 'Избранные', anzeigen: 'Показать', von: 'С', bis: 'По', datumWeg: 'Сбросить даты',
     alleWaehlen: 'Выбрать все', alleLaden: 'Скачать все', zeitraumLaden: 'Скачать за период', favLaden: 'Скачать избранные', mehr: 'Показать ещё',
     anzahl: 'Фото: {n}', anzahlVon: 'Фото: {n} из {m}', frei: 'Свободно: {g} ГБ',
@@ -60,14 +60,14 @@ window.ZW_TEXTE = {
     vorher: 'Предыдущее фото', nachher: 'Следующее фото', groesser: 'Увеличить', kleiner: 'Уменьшить', position: '{i} из {n}', ohneDatum: 'Без даты', foto: 'Фото стола',
     leer: 'Пока нет ни одного фото. Они появятся здесь сами, как только клиент создаст картинку.', nichts: 'За этот период или в этом разделе фото нет.',
     keinDisk: 'Диск не подключён: фото сейчас не сохраняются.', offline: 'Нет связи с сервером.',
-    falsch: 'Неверное имя пользователя или пароль.', warten: 'Слишком много неудачных попыток. Вход временно заблокирован. Попробуйте позже.', einrichten: 'Доступ ещё не настроен. Добавьте в Railway переменные FOTOS_PASSWORT_ADMIN и FOTOS_CODE_DEVELOPER.', fehler: 'Не получилось. Попробуйте ещё раз.',
+    fehler: 'Не получилось. Попробуйте ещё раз.',
     form: { 'rectangle': 'Прямоугольный', 'oval': 'Овальный', 'danish-oval': 'Полуовальный', 'round': 'Круглый', 'organic': 'Органическая форма', 'bootsform': 'Форма лодки', 'halfrond': 'С полукруглыми концами' },
     kante: { standaard: 'Прямая кромка', facet: 'Швейцарская кромка', boomstam: 'Природная кромка' },
     stil: { skandi: 'Скандинавский', modern: 'Современный', loft: 'Индустриальный лофт', landhaus: 'Загородный дом' }
   },
   ar: {
     _name: 'العربية', _locale: 'ar-u-nu-latn-ca-gregory', _rtl: true,
-    titel: 'معرض الصور', sprache: 'اللغة', benutzer: 'اسم المستخدم', passwort: 'كلمة المرور أو الرمز', anmelden: 'تسجيل الدخول', abmelden: 'تسجيل الخروج', aktualisieren: 'تحديث',
+    titel: 'معرض الصور', sprache: 'اللغة', aktualisieren: 'تحديث',
     alle: 'الكل', favoriten: 'المفضلة', anzeigen: 'عرض', von: 'من', bis: 'إلى', datumWeg: 'مسح التواريخ',
     alleWaehlen: 'تحديد الكل', alleLaden: 'تنزيل الكل', zeitraumLaden: 'تنزيل صور الفترة', favLaden: 'تنزيل المفضلة', mehr: 'عرض المزيد',
     anzahl: 'الصور: {n}', anzahlVon: 'الصور: {n} من {m}', frei: 'المساحة المتاحة: {g} غيغابايت',
@@ -76,7 +76,7 @@ window.ZW_TEXTE = {
     vorher: 'الصورة السابقة', nachher: 'الصورة التالية', groesser: 'تكبير', kleiner: 'تصغير', position: '{i} من {n}', ohneDatum: 'بدون تاريخ', foto: 'صورة الطاولة',
     leer: 'لا توجد صور بعد. ستظهر هنا تلقائيًا بمجرد أن ينشئ أحد العملاء صورة.', nichts: 'لا توجد صور في هذه الفترة أو في هذا القسم.',
     keinDisk: 'وحدة التخزين غير متصلة: لا يتم حفظ الصور حاليًا.', offline: 'لا يوجد اتصال بالخادم.',
-    falsch: 'اسم المستخدم أو كلمة المرور غير صحيحة.', warten: 'محاولات فاشلة كثيرة جدًا. تم حظر تسجيل الدخول مؤقتًا. يرجى المحاولة لاحقًا.', einrichten: 'لم يتم إعداد الوصول بعد. أضف المتغيرين FOTOS_PASSWORT_ADMIN و FOTOS_CODE_DEVELOPER في Railway.', fehler: 'لم تنجح العملية. يرجى المحاولة مرة أخرى.',
+    fehler: 'لم تنجح العملية. يرجى المحاولة مرة أخرى.',
     form: { 'rectangle': 'مستطيلة', 'oval': 'بيضاوية', 'danish-oval': 'شبه بيضاوية', 'round': 'دائرية', 'organic': 'شكل عضوي', 'bootsform': 'شكل القارب', 'halfrond': 'بأطراف نصف دائرية' },
     kante: { standaard: 'حافة مستقيمة', facet: 'حافة سويسرية', boomstam: 'حافة طبيعية' },
     stil: { skandi: 'إسكندنافي', modern: 'عصري', loft: 'لوفت صناعي', landhaus: 'ريفي' }

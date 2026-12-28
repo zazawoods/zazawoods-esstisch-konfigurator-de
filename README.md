@@ -34,8 +34,8 @@ ausschließlich DE. Engine-Änderungen hier machen und in den NL-Klon portieren
   bearbeiten, es gibt keinen Build-Schritt. `?bundle=0` lädt die Einzeldateien.
 - **GLBs** enthalten nur noch Beine, die angeboten werden (`tools/prune-glb.py`, Originale in der Git-Historie).
 - **Zeichnen bei Bedarf:** `wake()` in app.js. Wer etwas ohne Eingabe animiert, ruft `wake(ms)` auf.
-- **Interne Galerie** `/fotos` (`interior/archiv.js`): Volume + Variablen `FOTOS_PASSWORT_ADMIN`, `FOTOS_CODE_DEVELOPER` in Railway.
-  Gespeichert werden nur Bilder in einem Wohnstil, nie Bilder aus dem Raum eines Kunden.
+- **Interne Galerie** (`interior/archiv.js`): Volume an `/data`, Zugang nur über den geheimen Link in
+  `/data/.fotos-link` (nie ins Repo oder Protokoll). Limit für Kunden: `interior/limit.js` (5 Bilder/24 h je Gerät).
 
 ## Architektur (Kurzfassung)
 

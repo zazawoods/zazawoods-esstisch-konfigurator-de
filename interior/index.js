@@ -9,7 +9,7 @@
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
 //   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
 //   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
-//   INTERIOR_IP_LIMIT     Bilder pro Besucher und Tag (Standard 0 = kein Limit)
+//   Limit pro Gerät und Anschluss: siehe limit.js (5 Bilder in 24 Stunden)
 // Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
 const express = require('express');
 const { createHash } = require('crypto');
@@ -17,6 +17,7 @@ const { existsSync, readFileSync } = require('fs');
 const { readFile, writeFile, mkdir } = require('fs/promises');
 const path = require('path');
 const archiv = require('./archiv');
+const limit = require('./limit');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
@@ -24,7 +25,6 @@ const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.goog
 const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
-const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 0);
 const MAX_PARALLEL = 3;
 const PROMPT_VERSION = 3; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
@@ -209,7 +209,7 @@ function parseRoom(v) {
 }
 
 const day = () => new Date().toISOString().slice(0, 10);
-let usage = { day: day(), total: 0, ip: new Map() };
+let usage = { day: day(), total: 0 };
 const inflight = new Map();
 const running = new Map(); // Besucher → gerade laufende Bilder
 
@@ -218,29 +218,25 @@ function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image
 // Railway hängt die echte Besucher-IP hinten an x-forwarded-for an.
 const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
 function take(ip) {
-  if (usage.day !== day()) usage = { day: day(), total: 0, ip: new Map() };
+  if (usage.day !== day()) usage = { day: day(), total: 0 };
   if ((running.get(ip) || 0) >= MAX_PARALLEL) return 'busy';
-  if (IP_LIMIT > 0 && (usage.ip.get(ip) || 0) >= IP_LIMIT) return 'ip_limit';
   if (DAILY_LIMIT > 0 && usage.total >= DAILY_LIMIT) return 'daily_limit';
   usage.total++;
   running.set(ip, (running.get(ip) || 0) + 1);
-  usage.ip.set(ip, (usage.ip.get(ip) || 0) + 1);
   return null;
 }
 const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.set(ip, n); else running.delete(ip); };
-// Fehlversuch zählt nicht für den Besucher.
-const giveBack = (ip) => usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1));
 
 // Angaben zum Bild für die Galerie, nichts über den Besucher. Die Galerie übersetzt die IDs.
 const infoOf = (c) => ({ form: c.shape, laenge: c.length, breite: c.shape === 'round' ? null : c.width, farbe: COLORS[c.color].name, kante: c.edge, gestell: LEGS[c.leg].name, stil: c.style });
 
 module.exports = function mountInterior(app) {
-  archiv.mount(app, mimeOf, ipOf);
+  archiv.mount(app, mimeOf);
   const live = () => !!process.env.GEMINI_API_KEY;
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live(), model: MODEL });
+    res.json({ live: live(), model: MODEL, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {
@@ -277,6 +273,12 @@ module.exports = function mountInterior(app) {
     const snapshot = m ? Buffer.from(m[1], 'base64') : null;
     if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
 
+    // Tageslimit: hier reservieren, bei jeder erfolglosen Antwort zurückgeben.
+    const key = limit.keys(req, ipOf(req)), voll = limit.reserve(key);
+    if (voll) return res.status(429).json(voll);
+    const json = res.json.bind(res);
+    res.json = (o) => { if (res.statusCode !== 200) limit.release(key); return json(res.statusCode === 200 ? { ...o, ...limit.state(key) } : o); };
+
     // Eigener Raum: Ergebnis geht direkt zurück, ohne öffentliche URL. Solche Bilder werden nie gespeichert (so steht es auch in der Datenschutzerklärung).
     if (room) {
       const who = ipOf(req), full = take(who), t0 = Date.now();
@@ -287,7 +289,6 @@ module.exports = function mountInterior(app) {
         return res.json({ url: `data:${mimeOf(buf)};base64,${buf.toString('base64')}` });
       } catch (e) {
         console.error('[interior] Fehler (eigener Raum):', e.message);
-        giveBack(who);
         return res.status(502).json({ error: 'failed' });
       } finally { done(who); }
     }
@@ -317,7 +318,6 @@ module.exports = function mountInterior(app) {
     try { await job; return res.json({ url }); }
     catch (e) {
       console.error('[interior] Fehler:', e.message);
-      if (ip) giveBack(ip);
       return res.status(502).json({ error: 'failed' });
     }
   });

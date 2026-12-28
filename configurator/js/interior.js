@@ -5,7 +5,6 @@ const STYLES = [['skandi', 'Skandinavisch'], ['modern', 'Modern'], ['loft', 'Ind
 const ERRORS = {
   no_key: 'Die Interieur-Ansicht ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.',
   busy: 'Es werden gerade schon mehrere Bilder für Sie erstellt. Bitte warten Sie einen Moment.',
-  ip_limit: 'Sie haben das Tageslimit für Interieur-Bilder erreicht. Morgen geht es weiter.',
   daily_limit: 'Heute wurden bereits sehr viele Bilder erstellt. Bitte versuchen Sie es morgen wieder.',
   room: 'Dieses Foto konnte nicht verwendet werden. Bitte wählen Sie ein anderes Foto (JPG oder PNG).',
   unsupported: 'Für diese Kombination ist die Interieur-Ansicht noch nicht verfügbar.'
@@ -41,6 +40,7 @@ const CSS = `
 .interior-row [hidden],.interior-tag[hidden]{display:none}
 
 .interior-stage.room img{object-fit:contain}
+.interior-limit{margin:10px 0 0;font-size:11.5px;line-height:1.4;color:#777;text-align:center}
 .interior-or{margin:14px 0 8px;font-size:13px;color:#666}
 .interior-box [hidden]{display:none!important}
 @media(max-width:900px){.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
@@ -80,6 +80,7 @@ export function initInterior(cfg) {
       <p class="interior-or">oder Wohnstil wählen:</p>
       <div class="interior-row interior-styles" role="group" aria-label="Wohnstil">${STYLES.map(([id, n]) => `<button type="button" data-style="${id}">${n}</button>`).join('')}</div>
       <div class="interior-row"><button type="button" class="main interior-go">Bild erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
+      <p class="interior-limit"></p>
     </div>`;
   document.body.append(pop);
 
@@ -89,6 +90,31 @@ export function initInterior(cfg) {
   const up = $('.interior-up'), del = $('.interior-del'), file = $('.interior-file');
   let room = null; // { url, ratio } – Foto bleibt nur in dieser geöffneten Seite
   let current = 'modern', snap = null, model = null, config = null, run = 0, ctrl = null, timer = null;
+  // Tageslimit: Zufallsnummer für dieses Gerät, enthält nichts über den Kunden.
+  let quota = { limit: 5, rest: null, reset: null }, geraet = '';
+  try { geraet = localStorage.getItem('zw-interieur-geraet') || ''; } catch (e) { /* gesperrt: Server zählt nach Anschluss */ }
+  function eigeneNummer() {
+    if (!geraet) {
+      geraet = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      try { localStorage.setItem('zw-interieur-geraet', geraet); if (localStorage.getItem('zw-interieur-geraet') !== geraet) geraet = ''; } catch (e) { geraet = ''; }
+    }
+    return geraet;
+  }
+  const kopf = (extra) => ({ ...extra, ...(geraet ? { 'X-ZW-Geraet': geraet } : {}) });
+  const gesperrt = () => quota.limit > 0 && quota.rest === 0 && (!quota.reset || quota.reset > Date.now());
+  function wannFrei() {
+    if (!quota.reset) return '';
+    const d = new Date(quota.reset), uhr = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    return ` Neue Bilder sind ${d.toDateString() === new Date().toDateString() ? 'heute' : 'morgen'} ab ${uhr} Uhr möglich.`;
+  }
+  const limitText = () => `Sie haben das Limit von ${quota.limit} Bildern pro Tag erreicht. Es wird 24 Stunden nach Ihrem ersten Bild zurückgesetzt.${wannFrei()}`;
+  function zeigeLimit(j) {
+    if (j && typeof j.limit === 'number') quota = { limit: j.limit, rest: j.rest, reset: j.reset };
+    const p = $('.interior-limit');
+    p.hidden = !quota.limit;
+    p.textContent = `Maximal ${quota.limit} Bilder pro Tag und Gerät.` + (gesperrt() ? ` Tageslimit erreicht.${wannFrei()}` : quota.rest !== null && quota.rest < quota.limit ? ` Noch ${quota.rest} übrig.` : '');
+    go.disabled = stage.classList.contains('busy') || gesperrt();
+  }
   const shown = {}; // Stil → nächste Bildvariante
 
   function readConfig() {
@@ -146,7 +172,7 @@ export function initInterior(cfg) {
 
   function setBusy(on) {
     stage.classList.toggle('busy', on);
-    go.disabled = on;
+    go.disabled = on || gesperrt();
     pop.querySelectorAll('[data-style],.interior-up,.interior-del').forEach((b) => { b.disabled = on; });
     clearInterval(timer);
     if (on) { let i = 0; wait.textContent = WAIT[0]; timer = setInterval(() => { i = Math.min(i + 1, WAIT.length - 1); wait.textContent = WAIT[i]; }, 6000); }
@@ -210,11 +236,19 @@ export function initInterior(cfg) {
     reset();
     pop.hidden = false;
     go.focus();
+    zeigeLimit();
+    try { // Reststand holen, damit ein erreichtes Limit sofort sichtbar ist
+      const r = await fetch('/api/interior/status', { headers: kopf() });
+      zeigeLimit(await r.json());
+      if (gesperrt() && !stage.classList.contains('busy')) message(limitText(), true);
+    } catch (e) { /* der Server prüft ohnehin beim Erstellen */ }
   }
   function close() { run++; if (ctrl) ctrl.abort(); setBusy(false); pop.hidden = true; btn.focus(); }
 
   async function generate() {
     const mine = ++run, styleId = current;
+    eigeneNummer();
+    const vorher = { cart: cart.hidden, tag: tag.hidden };
     ctrl = new AbortController();
     const kill = setTimeout(() => ctrl.abort(), 200000);
     cart.hidden = tag.hidden = true;
@@ -224,10 +258,11 @@ export function initInterior(cfg) {
     try {
       const variant = (shown[styleId] || 0) % 3;
       const r = await fetch('/api/interior', {
-        method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
+        method: 'POST', signal: ctrl.signal, headers: kopf({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: room ? room.url : undefined })
       });
       const j = await r.json().catch(() => ({}));
+      zeigeLimit(j);
       if (!r.ok || !j.url) error = j.error || 'failed';
       else {
         const pre = new Image();
@@ -244,7 +279,9 @@ export function initInterior(cfg) {
       }
     } catch (e) { error = 'failed'; }
     finally { clearTimeout(kill); if (mine === run) setBusy(false); }
-    if (mine === run && error) { reset(); message(ERRORS[error] || 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true); }
+    // Limit erreicht: letztes Bild stehen lassen, nur den Hinweis zeigen.
+    if (mine === run && error === 'limit') { cart.hidden = vorher.cart; tag.hidden = vorher.tag; message(limitText(), true); }
+    else if (mine === run && error) { reset(); message(ERRORS[error] || 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true); }
   }
 
   // Kein Herunterladen: weder Knopf noch Rechtsklick, Ziehen oder langes Drücken.

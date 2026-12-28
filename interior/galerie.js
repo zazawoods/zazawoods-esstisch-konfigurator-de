@@ -26,39 +26,28 @@
     Object.keys(TX).forEach((k) => { const o = document.createElement('option'); o.value = k; o.textContent = TX[k]._name; o.lang = k; e.append(o); });
     e.addEventListener('change', () => {
       sprache = e.value; try { localStorage.setItem('zw-fotos-sprache', sprache); } catch (x) { /* egal */ }
-      beschriften(); if (!$('#app').hidden) malen(); if (!$('#login').hidden && meldung) $('#msg').textContent = t(meldung);
+      beschriften(); malen();
     });
   });
-  let meldung = '';
 
   let alle = [], filter = 'alle', zeigen = 90, frei = null, volume = true, offen = -1;
   const wahl = new Set();
   const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
-  const post = (u, b) => fetch('/fotos/' + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).catch(() => ({ ok: false, status: 0 }));
+  const post = (u, b) => fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b || {}) }).catch(() => ({ ok: false, status: 0 }));
   // Kalendertag in deutscher Zeit, damit der Zeitraum zu den angezeigten Uhrzeiten passt.
   const tagOf = (b) => b.at ? new Date(b.at).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) : '';
   const wann = (b) => b.at ? datum(b, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) : '';
   const passend = () => alle.filter((b) => (filter === 'alle' || b.stern) && (!$('#von').value || tagOf(b) >= $('#von').value) && (!$('#bis').value || tagOf(b) <= $('#bis').value));
 
-  // ── Anmeldung und Laden ──
-  function login(k) { meldung = k || ''; $('#app').hidden = $('#gross').hidden = true; $('#login').hidden = false; $('#msg').textContent = k ? t(k) : ''; $('#pw').value = ''; $($('#nutzer').value ? '#pw' : '#nutzer').focus(); }
+  // ── Laden ──
   async function laden() {
-    const r = await fetch('/fotos/liste').catch(() => null);
-    if (!r) { $('#stand').textContent = t('offline'); return; }
-    if (r.status === 503) return login('einrichten');
-    if (r.status === 401) return login('');
+    const r = await fetch('liste').catch(() => null);
+    if (!r || !r.ok) { $('#stand').textContent = t('offline'); return; }
     const j = await r.json();
     alle = j.bilder; frei = j.frei; volume = j.volume;
     [...wahl].forEach((n) => { if (!alle.some((b) => b.name === n)) wahl.delete(n); });
-    $('#login').hidden = true; $('#app').hidden = false;
     malen();
   }
-  $('#login').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const r = await post('login', { user: $('#nutzer').value, password: $('#pw').value });
-    if (r.ok) { $('#pw').value = ''; return laden(); }
-    login(!r.status ? 'offline' : r.status === 429 ? 'warten' : r.status === 503 ? 'einrichten' : 'falsch');
-  });
 
   // ── Übersicht ──
   function malen() {
@@ -84,7 +73,7 @@
   }
   function karte(b, i) {
     const k = el('div', '', 'foto' + (wahl.has(b.name) ? ' an' : '')), auf = el('button', '', 'auf'), img = el('img');
-    img.loading = 'lazy'; img.decoding = 'async'; img.src = '/fotos/bild/' + b.name; img.alt = '';
+    img.loading = 'lazy'; img.decoding = 'async'; img.src = 'bild/' + b.name; img.alt = '';
     auf.setAttribute('aria-label', t('oeffnen') + ': ' + tischText(b)); auf.append(img); auf.addEventListener('click', () => zeige(i));
     const u = el('div', tischText(b), 'text');
     if (b.gestell) u.append(document.createElement('br'), iso(b.gestell));
@@ -99,7 +88,7 @@
 
   // ── Herunterladen: ein Bild direkt, mehrere als ZIP ──
   function lade(namen) {
-    if (namen.length === 1) { const a = el('a'); a.href = '/fotos/bild/' + namen[0] + '?laden=1'; a.download = ''; document.body.append(a); a.click(); a.remove(); return; }
+    if (namen.length === 1) { const a = el('a'); a.href = 'bild/' + namen[0] + '?laden=1'; a.download = ''; document.body.append(a); a.click(); a.remove(); return; }
     $('#zip input').value = namen.join(','); $('#zip').submit();
   }
   $('#alleladen').addEventListener('click', () => lade(passend().map((b) => b.name)));
@@ -126,7 +115,6 @@
   $('#zeitweg').addEventListener('click', () => { $('#von').value = $('#bis').value = ''; malen(); });
   $('#neu').addEventListener('click', laden);
   $('#mehr').addEventListener('click', () => { zeigen += 90; malen(); });
-  $('#raus').addEventListener('click', async () => { await post('logout'); alle = []; wahl.clear(); login(''); });
 
   // ── Großansicht mit Zoom ──
   const fl = $('#flaeche'), gi = $('#flaeche img');
@@ -146,7 +134,7 @@
   function zeige(i) {
     const l = passend(); if (i < 0 || i >= l.length) return;
     const b = l[i]; offen = i; z = 1; x = y = 0;
-    gi.src = '/fotos/bild/' + b.name; gi.alt = tischText(b);
+    gi.src = 'bild/' + b.name; gi.alt = tischText(b);
     const k = $('#titel'); k.textContent = [tischText(b), b.gestell && iso(b.gestell)].filter(Boolean).join(' · ');
     k.append(el('small', [wann(b), TX[sprache].stil[b.stil], t('position', { i: i + 1, n: l.length })].filter(Boolean).join(' · ')));
     $('#gstern').textContent = b.stern ? '★ ' + t('favDrin') : '☆ ' + t('favPlus');
