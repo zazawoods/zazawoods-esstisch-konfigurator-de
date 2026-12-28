@@ -280,6 +280,7 @@ module.exports = function mountInterior(app) {
   archiv.mount(app, mimeOf);
   archiv.onDelete((id) => unlink(path.join(CACHE_DIR, `${id}.img`)).catch(() => {}));
   const live = () => !!process.env.GEMINI_API_KEY;
+  require('./studio')(app, findImage);
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
