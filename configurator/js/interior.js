@@ -40,12 +40,13 @@ const CSS = `
 .interior-row [hidden],.interior-tag[hidden]{display:none}
 
 .interior-stage.room img{object-fit:contain}
-.interior-limit{margin:10px 0 0;font-size:11.5px;line-height:1.4;color:#777;text-align:center}
+.interior-limit{margin:-8px 0 12px;font-size:11.5px;line-height:1.4;color:#777}
 .interior-or{margin:14px 0 8px;font-size:13px;color:#666}
 .interior-box [hidden]{display:none!important}
 @media(max-width:900px){.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
 @media(max-width:400px){.interior-btn{left:calc(50% + 18px)}}
 @media(max-width:345px){.interior-btn{padding:0 10px}.interior-btn svg{display:none}}
+@media(min-width:901px) and (max-height:700px){.interior-stage{max-height:44vh}}
 @media(prefers-reduced-motion:reduce){.interior-wait .mini-spinner{animation-duration:3s}}`;
 
 export function initInterior(cfg) {
@@ -76,11 +77,11 @@ export function initInterior(cfg) {
       <p class="interior-sum"></p>
       <div class="interior-stage"><img alt=""><div class="interior-wait"><div class="mini-spinner"></div><span role="status"></span></div><span class="interior-tag" hidden></span></div>
       <p class="interior-note" aria-live="polite"></p>
+      <p class="interior-limit"></p>
       <div class="interior-row"><button type="button" class="interior-up"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right:8px"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg><span>Foto vom eigenen Raum hochladen</span></button><button type="button" class="interior-del" hidden>Foto entfernen</button><input type="file" class="interior-file" accept="image/*" aria-label="Foto vom eigenen Raum" hidden></div>
       <p class="interior-or">oder Wohnstil wählen:</p>
       <div class="interior-row interior-styles" role="group" aria-label="Wohnstil">${STYLES.map(([id, n]) => `<button type="button" data-style="${id}">${n}</button>`).join('')}</div>
       <div class="interior-row"><button type="button" class="main interior-go">Bild erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
-      <p class="interior-limit"></p>
     </div>`;
   document.body.append(pop);
 
@@ -256,7 +257,7 @@ export function initInterior(cfg) {
     setBusy(true);
     let error = null;
     try {
-      const variant = (shown[styleId] || 0) % 3;
+      const variant = (shown[styleId] || 0) % 5;
       const r = await fetch('/api/interior', {
         method: 'POST', signal: ctrl.signal, headers: kopf({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: room ? room.url : undefined })

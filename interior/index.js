@@ -293,8 +293,8 @@ module.exports = function mountInterior(app) {
       } finally { done(who); }
     }
 
-    // "variant" 0-2: "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
-    const variant = Math.min(2, Math.max(0, num(req.body.variant, 0)));
+    // "variant" 0-4 (so viele wie das Tageslimit, damit sich kein Bild wiederholt): "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
+    const variant = Math.min(4, Math.max(0, num(req.body.variant, 0)));
     const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, variant, c])).digest('hex').slice(0, 32);
     const file = path.join(CACHE_DIR, `${id}.img`);
     const url = `/api/interior/image/${id}.jpg`;
