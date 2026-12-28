@@ -73,7 +73,8 @@ const CSS = `
 @media(max-width:900px){.interior-lupe .interior-nav{top:auto;bottom:88px}.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
 @media(max-width:400px){.interior-btn{left:calc(50% + 18px)}}
 @media(max-width:345px){.interior-btn{padding:0 10px}.interior-btn svg{display:none}}
-@media(min-width:901px) and (max-height:820px){.interior-stage{max-height:46vh}}
+@media(min-width:901px) and (max-height:940px){.interior-stage{max-height:36vh}.interior-serie button{width:70px;height:42px}}
+@media(min-width:901px) and (max-height:740px){.interior-stage{max-height:30vh}}
 @media(prefers-reduced-motion:reduce){.interior-wait .mini-spinner{animation-duration:3s}}`;
 
 export function initInterior(cfg) {

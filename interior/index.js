@@ -7,7 +7,7 @@
 //
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
-//   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
+//   INTERIOR_MODEL        Standard gemini-nano-banana-3
 //   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
 //   INTERIOR_THINKING     minimal | medium | high (Standard minimal: deutlich schneller)
 //   Limit pro Gerät und Anschluss: siehe limit.js. Jede Anfrage liefert BILDER = 2 Bilder.
@@ -24,13 +24,13 @@ const BEINE = require('./beine');
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
 const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
+const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-3';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THINKING) ? process.env.INTERIOR_THINKING : 'minimal';
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 4; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 5; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -139,7 +139,7 @@ function buildPrompt(c, room, nr = 0) {
   const n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
   const chairs = round
     ? `Exactly ${n} identical chairs stand evenly spaced around the table, all facing its centre.`
-    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere.`;
+    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.`;
   const ton = TON[c.color] ? TON[c.color][0] : '', name = COLORS[c.color].name, schwarz = SCHWARZ.includes(c.color);
   return [
     room ? 'Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.'
@@ -173,7 +173,7 @@ function buildPrompt(c, room, nr = 0) {
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
     ] : [
-      `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, ${nr % 2 ? 'seen more from the front along one long side, with the window side on the right' : 'three-quarter view from the left corner'}. The whole table is in the frame.`,
+      `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, ${nr % 2 ? 'three-quarter view from the right corner of the table' : 'three-quarter view from the left corner of the table'}, camera about 1.6 m high so that the outline of the tabletop is clearly readable. The whole table is in the frame.`,
       `${chairs} Simple modern upholstered chairs of a neutral, generic design in a colour that differs from the table, real legs on the floor, seat height 46 cm, pushed slightly under the table, none cuts into the table. The base stays clearly visible between them.`,
       'Camera level and straight: vertical lines are vertical, 35 mm lens, true proportions, the table sharp and well lit.'
     ]),
