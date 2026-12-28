@@ -31,7 +31,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 7; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 8; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -180,9 +180,10 @@ function buildPrompt(c, room, nr = 0) {
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
     ] : [
-      `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, ${nr % 2 ? 'three-quarter view from the right corner of the table' : 'three-quarter view from the left corner of the table'}, camera about 1.6 m high so that the outline of the tabletop is clearly readable. The whole table is in the frame.`,
+      `Setting: ${STYLES[c.style]}. Landscape photo taken from a raised position, ${nr % 2 ? 'three-quarter view from the right corner of the table' : 'three-quarter view from the left corner of the table'}. The whole table is in the frame.`,
       `${chairs} Simple modern upholstered chairs of a neutral, generic design in a colour that differs from the table, real legs on the floor, seat height 46 cm, pushed slightly under the table, none cuts into the table. The base stays clearly visible between them.`,
-      'Camera level and straight: vertical lines are vertical, 35 mm lens, true proportions, the table sharp and well lit.'
+      'CAMERA HEIGHT (important): the camera is about 2.1 m high, clearly above the table, and looks down at it at about 30 degrees. The upper side of the tabletop is widely visible: its full outline, planks, grain and knots are the main subject, its visible surface is at least a third as high as it is wide. Never photograph the table from table height or from below. The base is still visible below the front edge.',
+      '35 mm lens, no tilted horizon, true proportions, the table sharp and well lit.'
     ]),
     'The tabletop is completely empty: nothing lies or stands on it.',
     room ? 'Add no people, no text, no logo, no watermark. No collage, no before/after view.' : 'No people, no text, no logo, no watermark, no collage.'
