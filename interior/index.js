@@ -22,7 +22,7 @@ const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 100);
 const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 10);
-const PROMPT_VERSION = 1; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 2; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -103,7 +103,7 @@ function buildPrompt(c, room) {
     s: 'The base is a set of exactly THREE separate round columns arranged in a triangle, as in the round-table views of image 2.'
   }[leg.kind];
   const colour = leg.wood
-    ? `The base is solid oak in exactly the same oil finish as the tabletop (${COLORS[c.color].name}, image 3), even though image 2 shows another oak tone. No black or metal parts are visible.`
+    ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (image 3), even though image 2 shows another oak tone. No black or metal parts are visible.`
     : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
   const chairs = round ? 'Matching chairs stand evenly around the table.'
     : leg.kind === 'p' ? 'Matching chairs stand only along the two long sides, none at the short ends.'
@@ -122,7 +122,7 @@ function buildPrompt(c, room) {
     `Shape: ${SHAPES[c.shape]}.`,
     round ? `Diameter ${c.length} cm, ${c.thickness} cm thick, total height 76 cm.` : `Size ${c.length} x ${c.width} cm, ${c.thickness} cm thick, total height 76 cm.`,
     `Edge: ${EDGES[c.edge]}.`,
-    `Solid oak, matt oil finish "${COLORS[c.color].name}": match the colour and brightness of image 3 closely. Do not guess the colour from its name.`,
+    'Solid oak with a matt oil finish. Its colour is given only by image 3 (and image 1): match hue, saturation and brightness closely. Do not make it darker, redder or greyer.',
     '',
     'BASE (highest priority)',
     `${position} Keep the number of legs, angles, thickness and proportions of image 2. Do not redesign, simplify or replace it.`,
