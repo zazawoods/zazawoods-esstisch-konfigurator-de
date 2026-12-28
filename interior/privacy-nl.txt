@@ -1,0 +1,13 @@
+AI-visualisatie in de tafelconfigurator
+
+In onze tafelconfigurator kunt u uw tafel met behulp van kunstmatige intelligentie (AI) in een woonruimte laten weergeven. Daarvoor sturen wij de gekozen configuratie en weergaven van de tafel naar de Gemini API van Google Cloud EMEA Limited, 70 Sir John Rogerson's Quay, Dublin 2, Ierland ("Google").
+
+Als u vrijwillig een foto van uw ruimte uploadt, wordt ook deze foto verzonden. Metadata, zoals de locatie van de opname, worden vooraf verwijderd. Upload geen foto's waarop personen te zien zijn.
+
+De rechtsgrond voor de verwerking van uw foto is uw toestemming (art. 6 lid 1 sub a AVG), die u geeft door de foto te uploaden en het maken van de afbeelding te starten. U kunt deze toestemming op elk moment intrekken voor de toekomst. Het gebruik is vrijwillig en niet nodig om een bestelling te plaatsen.
+
+Wij slaan uw foto en de daarvan gemaakte afbeelding niet op. Google verwerkt de gegevens in onze opdracht, gebruikt ze volgens eigen opgave niet om zijn producten te verbeteren en bewaart ze gedurende een beperkte tijd om misbruik op te sporen en aan wettelijke verplichtingen te voldoen. Daarbij kunnen gegevens ook buiten de EU worden verwerkt, met name in de Verenigde Staten.
+
+Om misbruik te voorkomen, verwerken wij tijdelijk uw IP-adres en een willekeurig apparaatnummer dat in uw browser wordt opgeslagen (art. 6 lid 1 sub f AVG). De configurator draait technisch op servers van Railway Corp., Verenigde Staten.
+
+De gemaakte afbeeldingen zijn door AI gegenereerd en kunnen afwijken van het werkelijke product.
