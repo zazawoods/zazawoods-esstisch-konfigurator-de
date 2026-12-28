@@ -6482,6 +6482,7 @@ class TableConfigurator {
     clearTimeout(this._bootWatchdog);
     document.getElementById('loader').classList.add('hidden');
     document.getElementById('mini-loader').classList.add('hidden');
+    if (!this._initialLoadDone) { try { performance.mark('zw-ready'); } catch (e) {} } // Messpunkt: Tisch sichtbar
     this._initialLoadDone = true;
     // Warm the texture cache once the first model is on screen.
     if (!this._prefetchStarted) {
