@@ -31,7 +31,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 9; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 10; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -106,7 +106,7 @@ const TON = {
 };
 // Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
 const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 10 to 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
-const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY and clearly recognisable even from the camera distance: about 10 to 15 dark brown knots of 2 to 4 cm, irregularly scattered over the tabletop, the grain flows around them, a few fine filled cracks. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
+const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
 const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
 const farbe = (id) => TON[id] ? `${TON[id][0]}; about ${TON[id][1]} in the shade to ${TON[id][2]} in daylight` : 'as in image 3';
@@ -152,7 +152,7 @@ function buildPrompt(c, room, nr = 0) {
       : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
     schwarz ? `THE TABLE IS BLACK. The whole tabletop${leg.wood ? ' and the wooden base are' : ' is'} ${ton}. A brown, grey-brown or natural wood tabletop is wrong.`
       : `The customer chose the wood colour "${name}": ${ton}.`,
-    schwarz ? '' : 'THE TABLETOP SHOWS KNOTS: 10 to 15 clearly visible, almost black-brown oak knots of 2 to 5 cm with swirling grain around them, spread over the whole visible surface, exactly like in image 3. A tabletop without visible knots is wrong.',
+    schwarz ? '' : 'THE TABLETOP SHOWS KNOTS WITH BLACK FILLER: 10 to 15 clearly visible oak knots spread over the whole visible surface, their holes and cracks filled with black filler flush with the surface, plus a few thin black filled cracks along the grain, exactly like in image 3. A tabletop without visible black-filled knots is wrong.',
     '',
     'REFERENCE IMAGES',
     'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
