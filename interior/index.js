@@ -9,6 +9,7 @@
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
 //   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
 //   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
+//   INTERIOR_THINKING     minimal | medium | high (Standard minimal: deutlich schneller)
 //   Limit pro Gerät und Anschluss: siehe limit.js (5 Bilder in 24 Stunden)
 // Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
 const express = require('express');
@@ -24,6 +25,7 @@ const CACHE_DIR = '/tmp/interior';
 const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
+const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THINKING) ? process.env.INTERIOR_THINKING : 'minimal';
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3;
 const PROMPT_VERSION = 3; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
@@ -165,6 +167,7 @@ async function callModel(c, snapshot, room) {
   const body = JSON.stringify({
     model: MODEL,
     input: [{ type: 'text', text: buildPrompt(c, !!room) }, img(snapshot), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
+    generation_config: { thinking_level: THINKING },
     response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
   let last = 'unbekannt';
@@ -295,7 +298,7 @@ module.exports = function mountInterior(app) {
 
     // "variant" 0-4 (so viele wie das Tageslimit, damit sich kein Bild wiederholt): "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
     const variant = Math.min(4, Math.max(0, num(req.body.variant, 0)));
-    const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, variant, c])).digest('hex').slice(0, 32);
+    const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, variant, c])).digest('hex').slice(0, 32);
     const file = path.join(CACHE_DIR, `${id}.img`);
     const url = `/api/interior/image/${id}.jpg`;
     if (existsSync(file)) return res.json({ url, cached: true });
