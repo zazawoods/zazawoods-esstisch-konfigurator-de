@@ -177,6 +177,7 @@ function buildPrompt(c, room, nr = 0) {
     ...(room ? [
       'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, furniture, decoration and light. Do not redecorate, tidy up or enlarge the room.',
       'If the room already has a dining table, replace that table with the new one and keep its chairs. Otherwise put the table on the free floor where a dining table makes sense and add no chairs.',
+      ...(nr % 2 ? ['This is the SECOND proposal for the same room: arrange the table visibly differently from the obvious solution. If there is enough space, turn it by about 90 degrees or move it to another sensible place in the same room, chairs move with it. The camera and the room itself stay the same.'] : []),
       'Take only the design of the table from images 1 and 2, not their viewing angle: turn the table so that its perspective matches the room.',
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
