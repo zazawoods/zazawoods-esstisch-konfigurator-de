@@ -1,0 +1,36 @@
+// Beschreibung jedes Untergestells in Worten, abgelesen von den Produktfotos in legs/.
+// Schlüssel = Dateiname ohne Endung. Ergänzt das Foto, damit die KI Details nicht verwechselt.
+const SPIDER = 'thick square bars run diagonally and cross in ONE knot in the centre at about half height, like a star; from the knot they spread up to the tabletop and down to the floor';
+module.exports = {
+  'spider-tischgestell-s': `A central spider base: ${SPIDER}. Narrow square bars.`,
+  'spider-tischgestell-m': `A central spider base: ${SPIDER}. Medium-thick square bars.`,
+  'spider-tischgestell-l': `A central spider base: ${SPIDER}. Very thick, heavy square bars.`,
+  'spider-gestell-rund': `A compact central spider base for round tables: ${SPIDER}. Thick bars, steep angles, small footprint.`,
+  'spider-gestell-schmal-rund': `A compact central spider base for round tables: ${SPIDER}. Slimmer bars, steep angles, small footprint.`,
+  'konisches-spidertischgestell': `A central spider base: ${SPIDER}. The bars are tapered: thick at the knot, slim and pointed at the ends.`,
+  'konisches-spidertischgestell-aus-eichenholz': `A central spider base made of solid oak: ${SPIDER}. The oak bars are tapered: thick at the knot, slim at the ends.`,
+  'felix-tischgestell': 'A central base of long flat bars that cross low in the middle in ONE knot, wide and flat like a stretched X. The feet end in slim points far apart. No vertical middle leg.',
+  'v-tischgestell': 'One flat rectangular plate lies on the floor in the centre. Two wide flat bars rise from its middle and open like a single letter V towards the two short ends of the table. The bars meet only at the bottom, directly on the plate. They never cross each other: it is a V, not an X.',
+  'doppel-v-tischgestell': 'One flat rectangular plate lies on the floor in the centre. Four flat bars stand on it: two parallel bars lean towards one short end, two parallel bars lean towards the other short end, like two V shapes side by side.',
+  'vario-tischgestell': 'One central frame: a wide flat steel band lies on the floor along the length of the table, and at both of its ends the band folds up and leans inwards, with a short outward kink just below the tabletop. Open trapezoid shape, no plate, no crossing bars.',
+  'aeris-tischgestell': 'A central pyramid: four straight slim tapered steel legs start together at ONE small point directly under the centre of the tabletop and spread outwards and down to the floor. The legs never cross, there is no X, nothing goes back up from the centre.',
+  'aeris-tischgestell-aus-eichenholz': 'A central pyramid: four straight tapered oak legs start together at ONE small point directly under the centre of the tabletop and spread outwards and down to the floor. The legs never cross, there is no X, nothing goes back up from the centre.',
+  'ovale-holzsaeule-aus-staebchenholz-eiche': 'ONE wide, massive central pedestal with an oval footprint (long and narrow with round ends), straight vertical walls, surface of fine vertical oak strips.',
+  'konische-holzsaeule-aus-eichenholz': 'ONE massive central pedestal with an oval footprint that is wider at the floor and becomes narrower towards the tabletop (cone), smooth solid oak surface with fine vertical glue lines.',
+  'runde-holzsaeule-aus-staebchenholz-eiche': 'ONE thick round cylinder in the centre, straight vertical walls, surface of fine vertical oak strips.',
+  'runde-holzsaeule-aus-eichenholz-satz': 'Separate slim round oak cylinders standing upright directly under the tabletop, straight walls, no connection between them.',
+  'thorn-tischgestelle-satz': 'Each base has THREE slim flat tapered blades that meet in one point in the upper third, like a slanted Y: the feet point outwards and end in slim tips.',
+  'drone-tischbeine-satz': 'Each base is a light three-legged stand: a small hub sits a little below the tabletop, open slim arms go from it up to the tabletop, and slim angled legs go down to the floor, one of them a thin open wire loop.',
+  'butterfly-tischgestell-satz': 'Each base is a light flat frame of slim tubes hanging from one short top bar: two outer tubes spread from the top bar to the two feet, and two inner tubes run from the top bar to one point in the middle and from there out to the same two feet, like the wings of a butterfly.',
+  'butterfly-tischbeine-aus-eichenholz-satz-a': 'Each base is ONE solid oak panel, narrower at the top and wider at the floor, with a triangular notch cut into the lower edge, so that it stands on two pointed feet like butterfly wings.',
+  'halbrunde-tischbeine-aus-eichenholz-satz-a': 'Each base is ONE solid upright oak panel with a flat bottom edge and rounded upper corners, like an arch or a half-round tombstone shape.',
+  'ovale-tischgestelle-aus-eiche-staebchenholz-satz': 'Each base is ONE upright column with an oval footprint (long and narrow with round ends) standing crosswise to the table, straight walls, surface of fine vertical oak strips.',
+  'stahlwangen-tischgestell-satz': 'Each base is ONE flat upright steel panel with a narrow vertical slit in its middle.',
+  'stahlwangen-tischgestell-s-satz': 'Each base consists of two flat upright steel panels next to each other with a narrow vertical gap between them.',
+  'u-tischgestell-satz': 'Each base is a U-shaped frame of thick square tube: two vertical uprights joined by one straight bar on the floor.',
+  'u-tischgestell-m-satz': 'Each base is a U-shaped frame of medium square tube: two vertical uprights joined by one straight bar on the floor.',
+  'u-tischgestell-schmal-satz': 'Each base is a U-shaped frame of slim tube: two vertical uprights joined by one straight bar on the floor.',
+  'trapezium-tischgestell-satz': 'Each base is a frame of flat steel in trapezoid shape: two uprights lean inwards towards the top and are joined by one straight bar that lies on the floor.',
+  'a-tischgestell-satz': 'Each base is an A-shaped frame of flat steel: two uprights lean inwards towards the top and are joined by one crossbar that sits slightly ABOVE the floor, so that the uprights end in two separate feet.',
+  'x-tischgestell-satz': 'Each base is one X: two straight square bars that cross in the middle.'
+};

@@ -7,10 +7,10 @@
 //
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
-//   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
+//   INTERIOR_MODEL        Standard gemini-nano-banana-3
 //   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
 //   INTERIOR_THINKING     minimal | medium | high (Standard minimal: deutlich schneller)
-//   Limit pro Gerät und Anschluss: siehe limit.js (5 Bilder in 24 Stunden)
+//   Limit pro Gerät und Anschluss: siehe limit.js. Jede Anfrage liefert BILDER = 2 Bilder.
 // Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
 const express = require('express');
 const { createHash } = require('crypto');
@@ -19,16 +19,19 @@ const { readFile, writeFile, mkdir, unlink } = require('fs/promises');
 const path = require('path');
 const archiv = require('./archiv');
 const limit = require('./limit');
+const BEINE = require('./beine');
+const { stempeln } = require('./wasserzeichen');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
 const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
-const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
+const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-3';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THINKING) ? process.env.INTERIOR_THINKING : 'minimal';
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
-const MAX_PARALLEL = 3;
-const PROMPT_VERSION = 3; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
+const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
+const PROMPT_VERSION = 10; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -83,6 +86,31 @@ const COLORS = {};
   while ((m = re.exec(src))) COLORS[m[1]] = { name: m[2], file: path.join(__dirname, 'colors', `${m[1]}.jpg`) };
 }
 
+// Farbton je Öl in Worten und als Bereich (Schatten bis Licht), gemessen an Musterbild und
+// 3D-Ansicht. Ohne diese Angabe werden sehr dunkle Töne gern zu hell und helle zu gelb.
+const TON = {
+  natural: ['light natural beige oak, neither yellow nor brown', '#b59373', '#d3ba9a'],
+  cocoa: ['warm, slightly reddish mid-brown oak', '#694a35', '#8b6347'],
+  'deep-black': ['completely black stained oak, the grain only faintly visible, no brown at all', '#131313', '#252422'],
+  mist: ['light beige oak with a soft greyish touch', '#af8d66', '#d0b58e'],
+  vanilla: ['light, softly yellowish oak', '#b29167', '#d2b990'],
+  pure: ['light golden honey oak', '#a98857', '#ccaf7c'],
+  macchiato: ['light beige oak with a milky coffee tone', '#b79870', '#d5bd99'],
+  charcoal: ['very dark grey-brown, almost black oak, the grain still visible', '#413931', '#544b3f'],
+  smoke: ['pale oak with a soft peach-beige tone', '#c79e7a', '#dfc7a9'],
+  'shell-grey': ['muted greyish medium-brown oak', '#6a543d', '#8c6e50'],
+  walnut: ['golden medium-brown oak (this is an oil tone on oak, not walnut wood)', '#91734c', '#b89667'],
+  chocolate: ['dark chocolate-brown oak', '#63483a', '#835f4c'],
+  white5: ['very light, slightly whitened oak', '#c09e78', '#d9c3a3'],
+  yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
+};
+// Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 10 to 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
+const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
+const SCHWARZ = ['deep-black', 'yakisugi'];
+const farbe = (id) => TON[id] ? `${TON[id][0]}; about ${TON[id][1]} in the shade to ${TON[id][2]} in daylight` : 'as in image 3';
+
 const BEISPIELE = [
   { shape: 'halfrond', leg: 'ovale-holzsaeule-aus-staebchenholz-eiche', color: 'natural', file: 'ovale-saeule.jpg' },
   { shape: 'rectangle', leg: 'butterfly-tischbeine-aus-eichenholz-satz-a', color: 'chocolate', file: 'butterfly.jpg' },
@@ -92,7 +120,8 @@ const BEISPIELE = [
 function parseConfig(b) {
   if (!b || typeof b !== 'object') return null;
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  const leg = slug(String(b.leg || '').slice(0, 120));
+  const name = slug(String(b.leg || '').slice(0, 120));
+  const leg = has(LEGS, name) ? name : name.replace(/-a$/, ''); // im NL-Shop heißen manche Gestelle „… (A)“
   const L = Math.round(Number(b.length)), W = Math.round(Number(b.width)), T = Number(b.thickness);
   if (!has(SHAPES, b.shape) || !has(COLORS, b.color) || !has(EDGES, b.edge) || !has(STYLES, b.style) || !has(LEGS, leg)) return null;
   if (!(L >= 80 && L <= 500) || !(W >= 60 && W <= 250) || !(T >= 1 && T <= 12)) return null;
@@ -101,36 +130,46 @@ function parseConfig(b) {
     powder: LEGS[leg].wood ? null : powder };
 }
 
-function buildPrompt(c, room) {
+function buildPrompt(c, room, nr = 0) {
   const leg = LEGS[c.leg], round = c.shape === 'round';
   const position = {
     c: 'The base is exactly ONE single piece standing in the centre under the tabletop. Never split it into two bases and never add extra legs.',
     p: 'The base is a PAIR: exactly two identical bases, one near each short end, with open space between them.',
-    s: 'The base is a set of exactly THREE separate round columns arranged in a triangle, as in the round-table views of image 2.'
+    s: round ? 'The base is a set of exactly THREE separate round columns arranged in a triangle, as in the round-table views of image 2.'
+      : 'The base is a set of exactly FOUR separate round columns, one near each corner of the tabletop, as in the long-table views of image 2.'
   }[leg.kind];
   const colour = leg.wood
-    ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (image 3), even though image 2 shows another oak tone. No black or metal parts are visible.`
+    ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (${farbe(c.color)}), even though image 2 shows another oak tone. Tabletop and base must look like one piece of furniture. No black or metal parts are visible.`
     : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
-  const chairs = round ? 'Matching chairs stand evenly around the table.'
-    : leg.kind === 'p' ? 'Matching chairs stand only along the two long sides, none at the short ends.'
-      : 'Matching chairs stand around the table.';
+  // Stuhlzahl wie im echten Leben: etwa 70 cm Platz pro Person.
+  const n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
+  const chairs = round
+    ? `Exactly ${n} identical chairs stand evenly spaced around the table, all facing its centre.`
+    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.`;
+  const ton = TON[c.color] ? TON[c.color][0] : '', name = COLORS[c.color].name, schwarz = SCHWARZ.includes(c.color);
   return [
     room ? 'Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.'
       : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
+    schwarz ? `THE TABLE IS BLACK. The whole tabletop${leg.wood ? ' and the wooden base are' : ' is'} ${ton}. A brown, grey-brown or natural wood tabletop is wrong.`
+      : `The customer chose the wood colour "${name}": ${ton}.`,
+    schwarz ? '' : 'THE TABLETOP SHOWS KNOTS WITH BLACK FILLER: 10 to 15 clearly visible oak knots spread over the whole visible surface, their holes and cracks filled with black filler flush with the surface, plus a few thin black filled cracks along the grain, exactly like in image 3. A tabletop without visible black-filled knots is wrong.',
     '',
     'REFERENCE IMAGES',
     'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
-    'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins.',
-    'Image 3: colour sample of the oiled oak surface.',
+    'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins. Some views show the base under a sample table: ignore the colour, shape and size of those sample tabletops completely.',
+    `Image 3: sample of the real surface "${name}" of this table: colour, planks, grain and knots. The tabletop must look like this surface.`,
     ...(room ? ['Image 4: the customer\'s room. This is the photo to edit.'] : []),
     '',
     'TABLETOP',
     `Shape: ${SHAPES[c.shape]}. The outline in the lower half of image 1 is binding.`,
     round ? `Diameter ${c.length} cm, ${c.thickness} cm thick, total height 76 cm.` : `Size ${c.length} x ${c.width} cm, ${c.thickness} cm thick, total height 76 cm.`,
     `Edge: ${EDGES[c.edge]}.`,
-    'Solid oak with a matt oil finish. Its colour is given only by image 3 (and image 1): match hue, saturation and brightness closely. Do not make it darker, redder or greyer.',
+    `Solid oak, completely coloured with the matt oil "${name}". Its colour is given only by image 3 and image 1.`,
+    `COLOUR OF THE WOOD (as important as the base): ${farbe(c.color)}. Keep exactly this tone. The light of the room, a warm evening mood, the floor and the chairs must not shift it. Floor and other furniture have a clearly different tone than the table.`,
+    schwarz ? HOLZ_SCHWARZ : HOLZ,
     '',
-    'BASE (highest priority)',
+    `BASE (highest priority): ${leg.name}`,
+    BEINE[c.leg] || '',
     `${position} Keep the number of legs, angles, thickness and proportions of image 2. Do not redesign, simplify or replace it.`,
     colour,
     '',
@@ -142,8 +181,10 @@ function buildPrompt(c, room) {
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
     ] : [
-      `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, three-quarter view. The whole table is in the frame.`,
-      `${chairs} The chairs leave the base clearly visible.`
+      `Setting: ${STYLES[c.style]}. Landscape photo taken from a raised position, ${nr % 2 ? 'three-quarter view from the right corner of the table' : 'three-quarter view from the left corner of the table'}. The whole table is in the frame.`,
+      `${chairs} Simple modern upholstered chairs of a neutral, generic design in a colour that differs from the table, real legs on the floor, seat height 46 cm, pushed slightly under the table, none cuts into the table. The base stays clearly visible between them.`,
+      'CAMERA HEIGHT (important): the camera is about 2.1 m high, clearly above the table, and looks down at it at about 30 degrees. The upper side of the tabletop is widely visible: its full outline, planks, grain and knots are the main subject, its visible surface is at least a third as high as it is wide. Never photograph the table from table height or from below. The base is still visible below the front edge.',
+      '35 mm lens, no tilted horizon, true proportions, the table sharp and well lit.'
     ]),
     'The tabletop is completely empty: nothing lies or stands on it.',
     room ? 'Add no people, no text, no logo, no watermark. No collage, no before/after view.' : 'No people, no text, no logo, no watermark, no collage.'
@@ -161,12 +202,12 @@ function findImage(node) {
   return hit;
 }
 
-async function callModel(c, snapshot, room) {
+async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
   const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
   const body = JSON.stringify({
     model: MODEL,
-    input: [{ type: 'text', text: buildPrompt(c, !!room) }, img(snapshot), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
+    input: [{ type: 'text', text: buildPrompt(c, !!room, nr) }, img(snapshot), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
     generation_config: { thinking_level: THINKING },
     response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
@@ -182,7 +223,7 @@ async function callModel(c, snapshot, room) {
       console.log(`[interior] API ${Date.now() - t1} ms, ${THINKING}, Versuch ${attempt}, HTTP ${r.status}`);
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
-        if (hit) return Buffer.from(hit.data, 'base64');
+        if (hit) return await stempeln(Buffer.from(hit.data, 'base64'));
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
@@ -233,6 +274,15 @@ function take(ip) {
 const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.set(ip, n); else running.delete(ip); };
 
 // Angaben zum Bild für die Galerie, nichts über den Besucher. Die Galerie übersetzt die IDs.
+// Beide Bilder gleichzeitig. Misslingt nur eines, bekommt der Kunde das andere.
+async function beide(f) {
+  const erg = await Promise.allSettled([...Array(BILDER).keys()].map(async (i) => f(i)));
+  const gut = erg.filter((x) => x.status === 'fulfilled').map((x) => x.value);
+  if (!gut.length) throw erg[0].reason;
+  if (gut.length < BILDER) console.warn('[interior] nur ein Bild:', erg.find((x) => x.status === 'rejected').reason.message);
+  return gut;
+}
+
 const infoOf = (c) => ({ form: c.shape, laenge: c.length, breite: c.shape === 'round' ? null : c.width, farbe: COLORS[c.color].name, kante: c.edge, gestell: LEGS[c.leg].name, stil: c.style });
 
 module.exports = function mountInterior(app) {
@@ -242,7 +292,7 @@ module.exports = function mountInterior(app) {
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live(), model: MODEL, denken: THINKING, ...limit.state(limit.keys(req, ipOf(req))) });
+    res.json({ live: live(), model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {
@@ -271,7 +321,7 @@ module.exports = function mountInterior(app) {
     if (!live()) {
       if (room) return res.status(503).json({ error: 'no_key' });
       const d = BEISPIELE.find((x) => x.shape === c.shape && x.leg === c.leg && x.color === c.color);
-      if (d) return res.json({ url: `/api/interior/image/demo-${d.file}`, demo: true });
+      if (d) return res.json({ url: `/api/interior/image/demo-${d.file}`, urls: [`/api/interior/image/demo-${d.file}`], demo: true });
       return res.status(503).json({ error: 'no_key' });
     }
 
@@ -290,42 +340,51 @@ module.exports = function mountInterior(app) {
       const who = ipOf(req), full = take(who), t0 = Date.now();
       if (full) return res.status(429).json({ error: full });
       try {
-        const buf = await callModel(c, snapshot, room);
-        console.log(`[interior] ok ${Date.now() - t0} ms, eigener Raum ${room.ratio}, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
-        return res.json({ url: `data:${mimeOf(buf)};base64,${buf.toString('base64')}` });
+        const bufs = await beide((i) => callModel(c, snapshot, room, i));
+        console.log(`[interior] ok ${Date.now() - t0} ms, eigener Raum ${room.ratio}, ${bufs.length} Bilder, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
+        const urls = bufs.map((b) => `data:${mimeOf(b)};base64,${b.toString('base64')}`);
+        return res.json({ url: urls[0], urls });
       } catch (e) {
         console.error('[interior] Fehler (eigener Raum):', e.message);
         return res.status(502).json({ error: 'failed' });
       } finally { done(who); }
     }
 
-    // "variant" 0-4 (so viele wie das Tageslimit, damit sich kein Bild wiederholt): "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
-    const variant = Math.min(4, Math.max(0, num(req.body.variant, 0)));
-    const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, variant, c])).digest('hex').slice(0, 32);
-    const file = path.join(CACHE_DIR, `${id}.img`);
-    const url = `/api/interior/image/${id}.jpg`;
-    if (existsSync(file) || archiv.lookup(id)) return res.json({ url, cached: true });
+    // "variant" zählt die Anfragen zum selben Tisch und Stil. Jede hat BILDER eigene Bilder, die cachebar bleiben.
+    const runde = Math.min(9, Math.max(0, num(req.body.variant, 0)));
+    const ids = [...Array(BILDER).keys()].map((i) => createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, runde * BILDER + i, c])).digest('hex').slice(0, 32));
+    const url = (id) => `/api/interior/image/${id}.jpg`;
+    const fertig = (id) => existsSync(path.join(CACHE_DIR, `${id}.img`)) || archiv.lookup(id);
+    if (ids.every(fertig)) return res.json({ url: url(ids[0]), urls: ids.map(url), cached: true });
 
-    let job = inflight.get(id), ip = null; // ip nur gesetzt, wenn dieser Aufruf den Auftrag startet
-    if (!job) {
-      ip = ipOf(req);
-      const full = take(ip);
+    let who = null; // nur gesetzt, wenn dieser Aufruf selbst Bilder erstellt
+    if (ids.some((id) => !fertig(id) && !inflight.has(id))) {
+      const full = take(ipOf(req));
       if (full) return res.status(429).json({ error: full });
-      const t0 = Date.now();
-      job = (async () => {
-        const buf = await callModel(c, snapshot);
-        await mkdir(CACHE_DIR, { recursive: true });
-        await writeFile(file, buf);
-        await archiv.save(buf, { ...infoOf(c), bild: id });
-        console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
-      })().finally(() => { inflight.delete(id); done(ip); });
-      inflight.set(id, job);
+      who = ipOf(req);
     }
-    try { await job; return res.json({ url }); }
-    catch (e) {
+    const eines = (id, i) => {
+      if (fertig(id)) return id;
+      if (!inflight.has(id)) {
+        const t0 = Date.now();
+        inflight.set(id, (async () => {
+          const buf = await callModel(c, snapshot, null, i);
+          await mkdir(CACHE_DIR, { recursive: true });
+          await writeFile(path.join(CACHE_DIR, `${id}.img`), buf);
+          await archiv.save(buf, { ...infoOf(c), bild: id });
+          console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
+          return id;
+        })().finally(() => inflight.delete(id)));
+      }
+      return inflight.get(id);
+    };
+    try {
+      const da = await beide((i) => eines(ids[i], i));
+      return res.json({ url: url(da[0]), urls: da.map(url) });
+    } catch (e) {
       console.error('[interior] Fehler:', e.message);
       return res.status(502).json({ error: 'failed' });
-    }
+    } finally { if (who) done(who); }
   });
 
   app.use('/api/interior', (err, req, res, next) => res.status(err.status || 500).json({ error: 'bad_request' }));
