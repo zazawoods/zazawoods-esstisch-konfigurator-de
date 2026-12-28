@@ -83,7 +83,7 @@ export function initInterior(cfg) {
   const save = $('.interior-save'), cart = $('.interior-cart'), tag = $('.interior-tag'), wait = $('.interior-wait span');
   const up = $('.interior-up'), del = $('.interior-del'), file = $('.interior-file');
   let room = null; // { url, ratio } – Foto bleibt nur in dieser geöffneten Seite
-  let current = 'modern', snap = null, config = null, run = 0, ctrl = null, timer = null;
+  let current = 'modern', snap = null, model = null, config = null, run = 0, ctrl = null, timer = null;
   const shown = {}; // Stil → nächste Bildvariante
 
   function readConfig() {
@@ -98,7 +98,7 @@ export function initInterior(cfg) {
   // Immer derselbe Blickwinkel, egal wie der Kunde den Tisch gedreht hat.
   function snapshot() {
     const { renderer, camera, controls, scene } = cfg;
-    const old = { pos: camera.position.clone(), quat: camera.quaternion.clone(), aspect: camera.aspect, ratio: renderer.getPixelRatio(), size: renderer.getSize(new THREE.Vector2()) };
+    const old = { up: camera.up.clone(), pos: camera.position.clone(), quat: camera.quaternion.clone(), aspect: camera.aspect, ratio: renderer.getPixelRatio(), size: renderer.getSize(new THREE.Vector2()) };
     try {
       const box = new THREE.Box3().setFromObject(cfg.tabletopObject || cfg.currentModel);
       const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3());
@@ -110,8 +110,24 @@ export function initInterior(cfg) {
       camera.lookAt(c.x, c.y - size.y / 2 - 0.3 * (d / 2.4), c.z);
       camera.updateProjectionMatrix();
       renderer.render(scene, camera);
-      return renderer.domElement.toDataURL('image/jpeg', 0.9);
+      const preview = renderer.domElement.toDataURL('image/jpeg', 0.9);
+      // Für die KI zusätzlich senkrecht von oben: legt den Umriss der Platte fest.
+      const both = document.createElement('canvas');
+      both.width = 1280; both.height = 1440;
+      const ctx = both.getContext('2d');
+      ctx.drawImage(renderer.domElement, 0, 0);
+      const fov = camera.fov * Math.PI / 180;
+      const dist = Math.max(size.z / 2, size.x / 2 / camera.aspect) / Math.tan(fov / 2) * 1.25;
+      const fog = scene.fog;
+      camera.up.set(0, 0, -1);
+      camera.position.set(c.x, c.y + dist, c.z);
+      camera.lookAt(c.x, c.y, c.z);
+      scene.fog = null;
+      try { renderer.render(scene, camera); } finally { scene.fog = fog; }
+      ctx.drawImage(renderer.domElement, 0, 720);
+      return { preview, model: both.toDataURL('image/jpeg', 0.9) };
     } finally {
+      camera.up.copy(old.up);
       renderer.setPixelRatio(old.ratio);
       renderer.setSize(old.size.x, old.size.y);
       camera.aspect = old.aspect;
@@ -178,7 +194,7 @@ export function initInterior(cfg) {
     try {
       if (cfg._waitForSceneTextures) await cfg._waitForSceneTextures(8000);
       config = readConfig();
-      snap = snapshot();
+      ({ preview: snap, model } = snapshot());
     } catch (e) {
       console.warn('[interior]', e);
       cfg.showToast('Die Interieur-Ansicht ist gerade nicht verfügbar.');
@@ -204,7 +220,7 @@ export function initInterior(cfg) {
       const variant = (shown[styleId] || 0) % 3;
       const r = await fetch('/api/interior', {
         method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: snap, variant, room: room ? room.url : undefined })
+        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: room ? room.url : undefined })
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.url) error = j.error || 'failed';

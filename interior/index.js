@@ -22,7 +22,7 @@ const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 100);
 const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 10);
-const PROMPT_VERSION = 2; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 3; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -32,8 +32,8 @@ const SHAPES = {
   'oval': 'ellipse (true oval)',
   'danish-oval': 'soft barrel shape: long sides bow outwards in a gentle arc, the two ends are short and nearly straight, corners are rounded',
   'round': 'perfect circle',
-  'organic': 'asymmetric organic pebble shape',
-  'bootsform': 'boat shape: almost a rectangle, all sides bow very slightly outwards, corners stay crisp',
+  'organic': 'asymmetric organic pebble shape: one end is clearly broader and rounder, the other end tapers, one long side bulges more than the other, there are no straight sides and no corners',
+  'bootsform': 'boat shape: the long sides bow gently outwards, the short ends are slightly curved, corners softly rounded',
   'halfrond': 'stadium shape: two straight parallel long sides and full semicircular ends'
 };
 const EDGES = {
@@ -113,13 +113,13 @@ function buildPrompt(c, room) {
       : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
     '',
     'REFERENCE IMAGES',
-    'Image 1: 3D preview of the exact table. Use it for the tabletop outline, the proportions and the position of the base.',
+    'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
     'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins.',
     'Image 3: colour sample of the oiled oak surface.',
     ...(room ? ['Image 4: the customer\'s room. This is the photo to edit.'] : []),
     '',
     'TABLETOP',
-    `Shape: ${SHAPES[c.shape]}.`,
+    `Shape: ${SHAPES[c.shape]}. The outline in the lower half of image 1 is binding.`,
     round ? `Diameter ${c.length} cm, ${c.thickness} cm thick, total height 76 cm.` : `Size ${c.length} x ${c.width} cm, ${c.thickness} cm thick, total height 76 cm.`,
     `Edge: ${EDGES[c.edge]}.`,
     'Solid oak with a matt oil finish. Its colour is given only by image 3 (and image 1): match hue, saturation and brightness closely. Do not make it darker, redder or greyer.',
