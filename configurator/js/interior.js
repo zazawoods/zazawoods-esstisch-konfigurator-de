@@ -183,6 +183,7 @@ export function initInterior(cfg) {
     pop.querySelectorAll('[data-style]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === id)));
   }
   function message(text, isError) { note.textContent = text; note.classList.toggle('err', !!isError); }
+  const handy = () => window.matchMedia('(max-width:900px)').matches; // dort öffnet der Knopf Kamera oder Galerie
   function reset() {
     img.src = room ? room.url : snap;
     img.alt = room ? 'Foto Ihres Raums' : 'Ihr Tisch in der 3D-Vorschau';
@@ -192,11 +193,11 @@ export function initInterior(cfg) {
     // Eigenes Foto und Wohnstil schließen sich aus.
     $('.interior-styles').hidden = $('.interior-or').hidden = !!room;
     del.hidden = !room;
-    up.querySelector('span').textContent = room ? 'Anderes Foto wählen' : 'Foto vom eigenen Raum hochladen';
+    up.querySelector('span').textContent = room ? 'Anderes Foto wählen' : handy() ? 'Foto vom eigenen Raum machen' : 'Foto vom eigenen Raum hochladen';
     go.textContent = room ? 'Tisch in meinen Raum stellen' : 'Bild erstellen';
     message(room
       ? 'Ihr Foto wird zum Erstellen des Bildes an Google übermittelt und von uns nicht gespeichert. Bitte keine Fotos mit Personen verwenden.'
-      : 'Wählen Sie einen Wohnstil oder laden Sie ein Foto Ihres Raums hoch. Das Erstellen kann bis zu einer Minute dauern.');
+      : (handy() ? 'Wählen Sie einen Wohnstil oder machen Sie ein Foto Ihres Raums.' : 'Wählen Sie einen Wohnstil oder laden Sie ein Foto Ihres Raums hoch.') + ' Das Erstellen kann bis zu einer Minute dauern.');
   }
 
   // Verkleinern und neu speichern: schneller Upload, Drehung stimmt, und
