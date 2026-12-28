@@ -1,9 +1,9 @@
-// Interieur-Ansicht: Button + Dialog. Wird nur mit ?interieur=1 geladen (app.js).
+// Interieur-Ansicht: Button + Dialog. Wird von app.js geladen.
 import * as THREE from 'three';
 
 const STYLES = [['skandi', 'Skandinavisch'], ['modern', 'Modern'], ['loft', 'Industrial Loft'], ['landhaus', 'Landhaus']];
 const ERRORS = {
-  no_key: 'Testversion: Für diese Kombination gibt es noch kein Beispielbild. Echte Bilder folgen, sobald der API-Schlüssel hinterlegt ist.',
+  no_key: 'Die Interieur-Ansicht ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.',
   busy: 'Es werden gerade schon mehrere Bilder für Sie erstellt. Bitte warten Sie einen Moment.',
   ip_limit: 'Sie haben das Tageslimit für Interieur-Bilder erreicht. Morgen geht es weiter.',
   daily_limit: 'Heute wurden bereits sehr viele Bilder erstellt. Bitte versuchen Sie es morgen wieder.',

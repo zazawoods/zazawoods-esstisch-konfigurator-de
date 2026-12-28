@@ -334,7 +334,8 @@ function liveCompareAt(variantId) {
 const USE_3D_LEG_THUMBS = (() => { try { return new URLSearchParams(location.search).get('thumbs') !== 'foto'; } catch (e) { return true; } })();
 // RAL-Testversion: nur mit ?ral=1 (noch nicht live).
 const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get('ral') === '1'; } catch (e) { return false; } })();
-// Interieur-Ansicht (KI-Bild), Testversion: nur mit ?interieur=1 (noch nicht live).
+// Interieur-Ansicht (KI-Bild): Button erscheint, sobald der Server einen API-Schlüssel hat.
+// ?interieur=1 zeigt ihn immer (Test), ?interieur=0 blendet ihn aus.
 const INTERIOR_TEST = (() => { try { return new URLSearchParams(location.search).get('interieur') === '1'; } catch (e) { return false; } })();
 const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
 const ZW_INFO_TEXTS = {
@@ -6981,5 +6982,11 @@ class TableConfigurator {
 // ─── Bootstrap ───────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
   window._configurator = new TableConfigurator();
-  if (INTERIOR_TEST) import('./interior.js').then((m) => m.initInterior(window._configurator)).catch((e) => console.warn('[interior]', e));
+  (async () => {
+    try {
+      if (new URLSearchParams(location.search).get('interieur') === '0') return;
+      const live = INTERIOR_TEST || (await (await fetch('/api/interior/status')).json()).live;
+      if (live) (await import('./interior.js')).initInterior(window._configurator);
+    } catch (e) { console.warn('[interior]', e); }
+  })();
 });

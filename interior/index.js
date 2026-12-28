@@ -1,11 +1,11 @@
-// ─── Interieur-Ansicht (Testversion, nur mit ?interieur=1 sichtbar) ─────────
+// ─── Interieur-Ansicht (KI-Bild des konfigurierten Tisches) ─────────────────
 // Macht aus der gewählten Konfiguration ein realistisches Wohnraumfoto.
 // Der Prompt entsteht komplett hier auf dem Server aus festen Listen; aus dem
 // Browser kommen nur IDs, der 3D-Schnappschuss und optional ein Foto des eigenen
 // Raums, nie freier Text. Raumfotos und ihre Ergebnisse werden nie gespeichert.
 //
 // Railway-Variablen:
-//   GEMINI_API_KEY        Pflicht für echte Bilder (ohne: nur Beispielbilder)
+//   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
 //   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
 //   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
 //   INTERIOR_IP_LIMIT     Bilder pro Besucher und Tag (Standard 0 = kein Limit)
