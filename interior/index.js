@@ -209,6 +209,10 @@ function findImage(node) {
 
 // Google-Guthaben leer oder Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
 let pauseBis = 0;
+// Holländischer Shop: Knopf erst nach dem Schlusstest einschalten (true).
+const NL_AN = false;
+// Guthaben leer am 28.12.2026: Knopf ausgeschaltet, bis wieder aufgeladen ist (dann false).
+const PAUSE = true;
 
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
@@ -302,7 +306,7 @@ module.exports = function mountInterior(app) {
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live() && Date.now() > pauseBis, model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
+    res.json({ live: live() && !PAUSE && Date.now() > pauseBis && (req.query.shop !== 'nl' || NL_AN), model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {
