@@ -177,6 +177,7 @@ function buildPrompt(c, room, nr = 0) {
     ...(room ? [
       'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, furniture, decoration and light. Do not redecorate, tidy up or enlarge the room.',
       'If the room already has a dining table, replace that table with the new one and keep its chairs. Otherwise put the table on the free floor where a dining table makes sense and add no chairs.',
+      ...(nr % 2 ? [`SECOND PROPOSAL, exception to the rules above: it must differ clearly from the first one. ${chairs} They are new light beige upholstered chairs with slim black legs. If chairs already stand at the old table, remove them completely and show only the new ones. If the room has no table yet, turn the new table by about 90 degrees compared to the obvious position, if there is enough space.`] : []),
       'Take only the design of the table from images 1 and 2, not their viewing angle: turn the table so that its perspective matches the room.',
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
