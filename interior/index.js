@@ -15,7 +15,7 @@
 const express = require('express');
 const { createHash } = require('crypto');
 const { existsSync, readFileSync } = require('fs');
-const { readFile, writeFile, mkdir } = require('fs/promises');
+const { readFile, writeFile, mkdir, unlink } = require('fs/promises');
 const path = require('path');
 const archiv = require('./archiv');
 const limit = require('./limit');
@@ -237,6 +237,7 @@ const infoOf = (c) => ({ form: c.shape, laenge: c.length, breite: c.shape === 'r
 
 module.exports = function mountInterior(app) {
   archiv.mount(app, mimeOf);
+  archiv.onDelete((id) => unlink(path.join(CACHE_DIR, `${id}.img`)).catch(() => {}));
   const live = () => !!process.env.GEMINI_API_KEY;
 
   app.get('/api/interior/status', (req, res) => {
@@ -251,7 +252,7 @@ module.exports = function mountInterior(app) {
       ? path.join(__dirname, 'demo', `${m[2]}.jpg`)
       : path.join(CACHE_DIR, `${m[2]}.img`);
     try {
-      const data = await readFile(file);
+      const data = await readFile(file).catch((e) => { const f = !m[1] && archiv.lookup(m[2]); if (f) return readFile(f); throw e; });
       res.setHeader('Content-Type', mimeOf(data));
       res.setHeader('Cache-Control', 'public, max-age=86400');
       res.send(data);
@@ -303,7 +304,7 @@ module.exports = function mountInterior(app) {
     const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, variant, c])).digest('hex').slice(0, 32);
     const file = path.join(CACHE_DIR, `${id}.img`);
     const url = `/api/interior/image/${id}.jpg`;
-    if (existsSync(file)) return res.json({ url, cached: true });
+    if (existsSync(file) || archiv.lookup(id)) return res.json({ url, cached: true });
 
     let job = inflight.get(id), ip = null; // ip nur gesetzt, wenn dieser Aufruf den Auftrag startet
     if (!job) {
@@ -315,7 +316,7 @@ module.exports = function mountInterior(app) {
         const buf = await callModel(c, snapshot);
         await mkdir(CACHE_DIR, { recursive: true });
         await writeFile(file, buf);
-        await archiv.save(buf, infoOf(c));
+        await archiv.save(buf, { ...infoOf(c), bild: id });
         console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
       })().finally(() => { inflight.delete(id); done(ip); });
       inflight.set(id, job);

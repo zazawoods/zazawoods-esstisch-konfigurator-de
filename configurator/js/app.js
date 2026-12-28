@@ -493,6 +493,12 @@ class TableConfigurator {
         this.state.userPickedBehandlung = true;
       }
     }
+    // Nur die Form im Link: mit deren Standardgröße starten. Sonst blieb 240 × 100 vom
+    // Rechteck stehen, z. B. ein runder Tisch, der oval aussah und "Ø 240 cm" hieß.
+    if (params.has('shape') && !params.has('length') && !params.has('width')) {
+      const shp = TABLE_SHAPES.find(sh => sh.id === this.state.shape);
+      if (shp && shp.defaultLength) { this.state.length = shp.defaultLength; this.state.width = shp.defaultWidth || shp.defaultLength; }
+    }
     if (params.has('length')) this.state.length = parseInt(params.get('length')) || this.state.length;
     if (params.has('width')) this.state.width = parseInt(params.get('width')) || this.state.width;
     // Snap URL-provided dimensions to the nearest size this shape actually

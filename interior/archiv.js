@@ -34,6 +34,20 @@ const LINK = loadLink();
 const digest = (x) => createHash('sha256').update(String(x)).digest();
 const passt = (x) => !!LINK && timingSafeEqual(digest(x), digest(LINK));
 
+// Bild-ID (Konfiguration + Stil + Variante) → Archivname: Hat schon jemand genau dieses Bild
+// erstellt, kommt es sofort und kostenlos. In der Galerie gelöschte Bilder zeigt auch der
+// Konfigurator nicht mehr.
+const byId = new Map();
+let onDelete = () => {};
+(async () => {
+  if (!DIR) return;
+  for (const f of await readdir(DIR).catch(() => [])) {
+    if (!f.endsWith('.json')) continue;
+    try { const i = JSON.parse(await readFile(path.join(DIR, f), 'utf8')); if (i.bild && !byId.has(i.bild)) byId.set(i.bild, f.slice(0, -5)); } catch { /* unlesbar: überspringen */ }
+  }
+})();
+const lookup = (id) => (byId.has(id) ? path.join(DIR, `${byId.get(id)}.img`) : null);
+
 async function put(file, data) { // erst vollständig schreiben, dann umbenennen
   const tmp = `${file}.tmp`;
   await writeFile(tmp, data);
@@ -49,6 +63,7 @@ async function save(buf, info) {
     const name = `${now.toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-${randomBytes(4).toString('hex')}`;
     await put(path.join(DIR, `${name}.img`), buf);
     await put(path.join(DIR, `${name}.json`), JSON.stringify({ at: now.toISOString(), stern: false, ...info }));
+    if (info.bild) byId.set(info.bild, name);
     console.log(`[archiv] gespeichert ${name}, ${Math.round(buf.length / 1024)} KB`);
     return true;
   } catch (e) { console.error('[archiv] FEHLER beim Speichern:', e.message); return false; }
@@ -124,6 +139,7 @@ function mount(app, mimeOf) {
   r.post('/loeschen/:name', express.json({ limit: '1kb' }), async (req, res) => {
     try {
       await unlink(path.join(DIR, `${req.params.name}.img`));
+      for (const [id, n] of byId) if (n === req.params.name) { byId.delete(id); onDelete(id); }
       await unlink(path.join(DIR, `${req.params.name}.json`)).catch(() => {});
       res.json({ ok: true });
     } catch { res.status(404).json({ error: 'missing' }); }
@@ -133,4 +149,4 @@ function mount(app, mimeOf) {
   console.log(`[archiv] ${DIR ? 'Speicherort ' + DIR : 'kein Volume'}, Galerie ${LINK ? 'bereit' : 'geschlossen'}`);
 }
 
-module.exports = { save, mount };
+module.exports = { save, mount, lookup, onDelete: (f) => { onDelete = f; } };
