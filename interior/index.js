@@ -41,7 +41,7 @@ const EDGES = {
   boomstam: 'natural live edge along the two long sides, straight short ends'
 };
 const POWDER = {
-  black: 'matt black', anthracite: 'matt anthracite grey', bronze: 'matt dark bronze', champagne: 'champagne metallic', white: 'matt white',
+  black: 'matt black', // einzige Farbe im normalen Konfigurator; ral… nur mit ?ral=1
   ral9005: 'matt black (RAL 9005)', ral7016: 'matt anthracite (RAL 7016)', ral7035: 'matt light grey (RAL 7035)', ral9016: 'matt white (RAL 9016)',
   ral1015: 'matt light ivory (RAL 1015)', ral8017: 'matt chocolate brown (RAL 8017)', ral6009: 'matt fir green (RAL 6009)', ral7039: 'matt quartz grey (RAL 7039)'
 };
@@ -79,7 +79,7 @@ const COLORS = {};
 const BEISPIELE = [
   { shape: 'halfrond', leg: 'ovale-holzsaeule-aus-staebchenholz-eiche', color: 'natural', file: 'ovale-saeule.jpg' },
   { shape: 'rectangle', leg: 'butterfly-tischbeine-aus-eichenholz-satz-a', color: 'chocolate', file: 'butterfly.jpg' },
-  { shape: 'rectangle', leg: 'thorn-tischgestelle-satz', color: 'pure', powder: 'anthracite', file: 'thorn.jpg' }
+  { shape: 'rectangle', leg: 'thorn-tischgestelle-satz', color: 'pure', file: 'thorn.jpg' }
 ];
 
 function parseConfig(b) {
@@ -208,7 +208,7 @@ module.exports = function mountInterior(app) {
     if (!c) return res.status(400).json({ error: 'unsupported' });
 
     if (!live()) {
-      const d = BEISPIELE.find((x) => x.shape === c.shape && x.leg === c.leg && x.color === c.color && (!x.powder || x.powder === c.powder));
+      const d = BEISPIELE.find((x) => x.shape === c.shape && x.leg === c.leg && x.color === c.color);
       if (d) return res.json({ url: `/api/interior/image/demo-${d.file}`, demo: true });
       return res.status(503).json({ error: 'no_key' });
     }

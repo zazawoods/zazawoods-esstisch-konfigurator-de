@@ -39,6 +39,13 @@ const CSS = `
 @media(prefers-reduced-motion:reduce){.interior-wait .mini-spinner{animation-duration:3s}}`;
 
 export function initInterior(cfg) {
+  // Metallfarben sind nur in der RAL-Testversion (?ral=1) wählbar. Sonst immer
+  // Schwarz, auch wenn ein alter Link etwas anderes enthält (z. B. powder=white).
+  if (new URLSearchParams(location.search).get('ral') !== '1' && cfg.state.powderCoat !== 'black') {
+    cfg.state.powderCoat = 'black';
+    try { cfg.applyPowderCoatToActiveLeg(); cfg.updateSummary(); } catch (e) { /* Modell lädt noch */ }
+  }
+
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.append(style);
