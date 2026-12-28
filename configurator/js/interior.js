@@ -1,6 +1,11 @@
 // Interieur-Ansicht: Button + Dialog. Wird von app.js geladen.
 import * as THREE from 'three';
 
+// Leer = dieser Server. Der niederländische Konfigurator nutzt dieselbe Datei mit übersetzten Texten
+// (tools/interieur-nl.py) und ruft damit diesen Server auf: ein Schlüssel, ein Limit, eine Galerie.
+export const API = '';
+const voll = (u) => (u[0] === '/' ? API + u : u);
+
 const STYLES = [['skandi', 'Skandinavisch'], ['modern', 'Modern'], ['loft', 'Industrial Loft'], ['landhaus', 'Landhaus']];
 const ERRORS = {
   no_key: 'Die Interieur-Ansicht ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.',
@@ -12,6 +17,7 @@ const ERRORS = {
 const WAIT = ['Ihr Tisch wird vorbereitet…', 'Der Raum wird eingerichtet…', 'Licht und Schatten werden gesetzt…', 'Gleich sind Ihre Bilder fertig…'];
 const MERKEN = 'zw-interieur-bilder'; // Bilder dieser Browser-Sitzung, verschwinden mit dem Tab
 const svg = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const LADEN = svg('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>');
 const PFEIL_L = svg('<path d="M15 5l-7 7 7 7"/>'), PFEIL_R = svg('<path d="M9 5l7 7-7 7"/>');
 
 const CSS = `
@@ -59,8 +65,8 @@ const CSS = `
 .interior-serie button{flex:0 0 auto;width:84px;height:52px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;background:#f0eeea}
 .interior-serie button[aria-pressed=true]{box-shadow:0 0 0 2px #c4955a}
 .interior-serie button:disabled{opacity:.6}
-.interior-serie img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-touch-callout:none}
-.interior-lupe{position:fixed;inset:0;z-index:10000;background:#111;touch-action:none;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.interior-serie img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.interior-lupe{position:fixed;inset:0;z-index:10000;background:#111;touch-action:none;overflow:hidden;-webkit-user-select:none;user-select:none}
 .interior-lupe>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%;pointer-events:none}
 .interior-lupe .interior-x{color:#222;background:rgba(255,255,255,.92);border-radius:50%;width:44px;height:44px;top:12px;right:12px}
 .interior-lupe .interior-werk{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.94);border-radius:24px;padding:2px 6px;color:#222;font-size:13px;white-space:nowrap}
@@ -68,6 +74,8 @@ const CSS = `
 .interior-werk button:disabled{opacity:.35}
 .interior-werk span{min-width:46px;text-align:center}
 .interior-lupe small{position:absolute;left:12px;right:12px;bottom:10px;text-align:center;font-size:11px;color:#cfcfcf}
+.interior-lupe .interior-laden{position:absolute;top:12px;left:12px;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#222;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.interior-row .interior-laden svg{margin-right:8px}
 .interior-ki{margin:0 0 12px;font-size:11.5px;line-height:1.4;color:#777}
 .interior-limit{margin-bottom:2px!important}
 @media(max-width:900px){.interior-lupe .interior-nav{top:auto;bottom:88px}.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
@@ -111,7 +119,7 @@ export function initInterior(cfg) {
       <div class="interior-row"><button type="button" class="interior-up"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right:8px"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg><span>Foto vom eigenen Raum hochladen</span></button><button type="button" class="interior-del" hidden>Foto entfernen</button><input type="file" class="interior-file" accept="image/*" aria-label="Foto vom eigenen Raum" hidden></div>
       <p class="interior-or">oder Wohnstil wählen:</p>
       <div class="interior-row interior-styles" role="group" aria-label="Wohnstil">${STYLES.map(([id, n]) => `<button type="button" data-style="${id}">${n}</button>`).join('')}</div>
-      <div class="interior-row"><button type="button" class="main interior-go">2 Bilder erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
+      <div class="interior-row"><button type="button" class="main interior-go">2 Bilder erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button><button type="button" class="interior-laden" hidden>${LADEN}<span>Bild herunterladen</span></button></div>
     </div>`;
   document.body.append(pop);
   const lupe = document.createElement('div');
@@ -121,7 +129,7 @@ export function initInterior(cfg) {
   lupe.setAttribute('role', 'dialog');
   lupe.setAttribute('aria-modal', 'true');
   lupe.setAttribute('aria-label', 'Bild in groß');
-  lupe.innerHTML = `<img alt=""><button type="button" class="interior-x" aria-label="Große Ansicht schließen">&times;</button><button type="button" class="interior-nav l" aria-label="Vorheriges Bild">${PFEIL_L}</button><button type="button" class="interior-nav r" aria-label="Nächstes Bild">${PFEIL_R}</button><div class="interior-werk"><button type="button" class="minus" aria-label="Verkleinern">−</button><span aria-live="polite">100 %</span><button type="button" class="plus" aria-label="Vergrößern">+</button></div><small>KI-Bild, kann vom echten Produkt abweichen</small>`;
+  lupe.innerHTML = `<img alt=""><button type="button" class="interior-x" aria-label="Große Ansicht schließen">&times;</button><button type="button" class="interior-nav l" aria-label="Vorheriges Bild">${PFEIL_L}</button><button type="button" class="interior-nav r" aria-label="Nächstes Bild">${PFEIL_R}</button><button type="button" class="interior-laden" aria-label="Bild herunterladen">${LADEN}</button><div class="interior-werk"><button type="button" class="minus" aria-label="Verkleinern">−</button><span aria-live="polite">100 %</span><button type="button" class="plus" aria-label="Vergrößern">+</button></div><small>KI-Bild, kann vom echten Produkt abweichen</small>`;
   document.body.append(lupe);
 
   const $ = (s) => pop.querySelector(s);
@@ -172,7 +180,7 @@ export function initInterior(cfg) {
     zeile.textContent = '';
     serie.forEach((a) => a.urls.forEach((u, i) => {
       const b = document.createElement('button'), m = document.createElement('img');
-      b.type = 'button'; m.src = u; m.alt = '';
+      b.type = 'button'; m.src = voll(u); m.alt = '';
       b.setAttribute('aria-label', `Bild ${i + 1}: ${a.text}`);
       b.setAttribute('aria-pressed', String(a === akt && i === nr));
       b.disabled = stage.classList.contains('busy');
@@ -190,7 +198,7 @@ export function initInterior(cfg) {
   }
   function zeige(a, i) {
     akt = a; nr = (i + a.urls.length) % a.urls.length;
-    img.src = a.urls[nr];
+    img.src = voll(a.urls[nr]);
     img.alt = a.raum ? 'KI-Visualisierung Ihres Tisches in Ihrem Raum' : 'KI-Visualisierung Ihres Tisches in einem Wohnraum';
     stage.classList.add('bild');
     stage.classList.toggle('room', !!a.raum);
@@ -201,7 +209,7 @@ export function initInterior(cfg) {
     stage.querySelectorAll('.interior-nav').forEach((b) => { b.hidden = !zwei; });
     $('.interior-zahl').hidden = !zwei;
     $('.interior-zahl').textContent = `${nr + 1} / ${a.urls.length}`;
-    $('.interior-gross').hidden = false;
+    $('.interior-gross').hidden = $('.interior-laden').hidden = false;
     // Älteres Bild mit anderer Konfiguration: klar dazuschreiben, nichts Falsches in den Warenkorb legen.
     cart.hidden = !selbe;
     message((selbe ? '' : 'Dieses Bild zeigt eine frühere Auswahl: ' + a.text + '. ') + (zwei ? 'Mit den Pfeilen wechseln Sie zwischen den Bildern. ' : '') + 'Zum Vergrößern auf das Bild tippen.');
@@ -231,7 +239,7 @@ export function initInterior(cfg) {
     lage();
   }
   function lupeZeige() {
-    gross.src = akt.urls[nr]; gross.alt = img.alt;
+    gross.src = voll(akt.urls[nr]); gross.alt = img.alt;
     lupe.querySelectorAll('.interior-nav').forEach((b) => { b.style.display = akt.urls.length > 1 ? '' : 'none'; });
     z = 1; vx = vy = 0; lage();
   }
@@ -313,7 +321,7 @@ export function initInterior(cfg) {
     leiste();
     stage.classList.toggle('room', !!room);
     stage.style.aspectRatio = room ? String(room.ratio) : '';
-    cart.hidden = tag.hidden = true;
+    cart.hidden = tag.hidden = $('.interior-laden').hidden = true;
     // Eigenes Foto und Wohnstil schließen sich aus.
     $('.interior-styles').hidden = $('.interior-or').hidden = !!room;
     del.hidden = !room;
@@ -359,13 +367,15 @@ export function initInterior(cfg) {
     } finally { btn.disabled = false; }
     $('.interior-sum').textContent = cfg.getConfigSummaryText().join(' · ');
     reset();
-    const schon = !room && serie.find((a) => a.tisch === tischId()); // zu genau diesem Tisch gibt es schon Bilder
-    if (schon) zeige(schon, 0);
+    // Zuletzt erstellte Bilder wieder zeigen, am liebsten die zu genau diesem Tisch. Hat der Kunde den
+    // Tisch geändert, steht das dabei, und die Leiste führt zu allen Bildern der Sitzung.
+    const schon = serie.find((a) => a.tisch === tischId()) || serie[0];
+    if (schon) { zeige(schon, 0); go.textContent = room ? go.textContent : schon.tisch === tischId() ? 'Neue Bilder erstellen' : '2 Bilder vom neuen Tisch erstellen'; }
     pop.hidden = false;
     go.focus();
     zeigeLimit();
     try { // Reststand holen, damit ein erreichtes Limit sofort sichtbar ist
-      const r = await fetch('/api/interior/status', { headers: kopf() });
+      const r = await fetch(API + '/api/interior/status', { headers: kopf() });
       zeigeLimit(await r.json());
       if (gesperrt() && !stage.classList.contains('busy')) message(limitText(), true);
     } catch (e) { /* der Server prüft ohnehin beim Erstellen */ }
@@ -388,13 +398,13 @@ export function initInterior(cfg) {
     const vorher = { a: akt, i: nr }, sorte = tischId() + styleId;
     ctrl = new AbortController();
     const kill = setTimeout(() => ctrl.abort(), 200000);
-    cart.hidden = tag.hidden = true;
+    cart.hidden = tag.hidden = $('.interior-laden').hidden = true;
     message('');
     setBusy(true);
     let error = null;
     try {
       const variant = (shown[sorte] ?? serie.filter((a) => a.tisch === tischId() && a.stil === styleId && !a.raum).length) % 10;
-      const r = await fetch('/api/interior', {
+      const r = await fetch(API + '/api/interior', {
         method: 'POST', signal: ctrl.signal, headers: kopf({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: raum ? raum.url : undefined })
       });
@@ -403,7 +413,7 @@ export function initInterior(cfg) {
       const neu = Array.isArray(j.urls) ? j.urls : j.url ? [j.url] : [];
       if (!r.ok || !neu.length) error = j.error || 'failed';
       else {
-        const fertig = (await Promise.all(neu.map(async (u) => { const p = new Image(); p.src = u; try { await p.decode(); return [u, p]; } catch (e) { return null; } }))).filter(Boolean);
+        const fertig = (await Promise.all(neu.map(async (u) => { const p = new Image(); p.src = voll(u); try { await p.decode(); return [u, p]; } catch (e) { return null; } }))).filter(Boolean);
         if (!fertig.length) throw new Error('Bild nicht lesbar');
         const p = fertig[0][1];
         // Auch wenn das Fenster inzwischen zu ist: Bilder behalten, sie zählen ja zum Limit.
@@ -423,8 +433,18 @@ export function initInterior(cfg) {
     else if (mine === run && error) { reset(); message(ERRORS[error] || 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true); }
   }
 
-  // Kein Herunterladen: weder Knopf noch Rechtsklick, Ziehen oder langes Drücken.
-  ['contextmenu', 'dragstart'].forEach((ev) => [stage, lupe, $('.interior-serie')].forEach((el) => el.addEventListener(ev, (e) => e.preventDefault())));
+  // Herunterladen: gleicher Weg für Server-Bilder und Bilder im eigenen Raum.
+  async function laden() {
+    if (!akt) return;
+    try {
+      const b = await (await fetch(voll(akt.urls[nr]))).blob(), u = URL.createObjectURL(b), l = document.createElement('a');
+      l.href = u; l.download = `Zaza-Woods-Tisch-KI-Bild-${nr + 1}.${b.type === 'image/png' ? 'png' : 'jpg'}`;
+      document.body.append(l); l.click(); l.remove();
+      setTimeout(() => URL.revokeObjectURL(u), 60000);
+    } catch (e) { message('Das Bild konnte nicht heruntergeladen werden. Bitte versuchen Sie es noch einmal.', true); }
+  }
+  $('.interior-laden').addEventListener('click', laden);
+  lupe.querySelector('.interior-laden').addEventListener('click', laden);
   stage.addEventListener('click', (e) => {
     const n = e.target.closest('.interior-nav');
     if (n) blaettern(n.classList.contains('l') ? -1 : 1); else if (akt) lupeAuf();

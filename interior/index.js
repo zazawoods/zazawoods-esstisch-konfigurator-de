@@ -20,6 +20,7 @@ const path = require('path');
 const archiv = require('./archiv');
 const limit = require('./limit');
 const BEINE = require('./beine');
+const { stempeln } = require('./wasserzeichen');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
@@ -30,7 +31,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 5; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 7; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -103,6 +104,10 @@ const TON = {
   white5: ['very light, slightly whitened oak', '#c09e78', '#d9c3a3'],
   yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
 };
+// Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 10 to 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY and clearly recognisable even from the camera distance: about 10 to 15 dark brown knots of 2 to 4 cm, irregularly scattered over the tabletop, the grain flows around them, a few fine filled cracks. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
+const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
 const farbe = (id) => TON[id] ? `${TON[id][0]}; about ${TON[id][1]} in the shade to ${TON[id][2]} in daylight` : 'as in image 3';
 
@@ -115,7 +120,8 @@ const BEISPIELE = [
 function parseConfig(b) {
   if (!b || typeof b !== 'object') return null;
   const has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
-  const leg = slug(String(b.leg || '').slice(0, 120));
+  const name = slug(String(b.leg || '').slice(0, 120));
+  const leg = has(LEGS, name) ? name : name.replace(/-a$/, ''); // im NL-Shop heißen manche Gestelle „… (A)“
   const L = Math.round(Number(b.length)), W = Math.round(Number(b.width)), T = Number(b.thickness);
   if (!has(SHAPES, b.shape) || !has(COLORS, b.color) || !has(EDGES, b.edge) || !has(STYLES, b.style) || !has(LEGS, leg)) return null;
   if (!(L >= 80 && L <= 500) || !(W >= 60 && W <= 250) || !(T >= 1 && T <= 12)) return null;
@@ -150,7 +156,7 @@ function buildPrompt(c, room, nr = 0) {
     'REFERENCE IMAGES',
     'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
     'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins. Some views show the base under a sample table: ignore the colour, shape and size of those sample tabletops completely.',
-    `Image 3: colour sample "${name}", the real surface of this table.`,
+    `Image 3: sample of the real surface "${name}" of this table: colour, planks, grain and knots. The tabletop must look like this surface.`,
     ...(room ? ['Image 4: the customer\'s room. This is the photo to edit.'] : []),
     '',
     'TABLETOP',
@@ -159,6 +165,7 @@ function buildPrompt(c, room, nr = 0) {
     `Edge: ${EDGES[c.edge]}.`,
     `Solid oak, completely coloured with the matt oil "${name}". Its colour is given only by image 3 and image 1.`,
     `COLOUR OF THE WOOD (as important as the base): ${farbe(c.color)}. Keep exactly this tone. The light of the room, a warm evening mood, the floor and the chairs must not shift it. Floor and other furniture have a clearly different tone than the table.`,
+    schwarz ? HOLZ_SCHWARZ : HOLZ,
     '',
     `BASE (highest priority): ${leg.name}`,
     BEINE[c.leg] || '',
@@ -214,7 +221,7 @@ async function callModel(c, snapshot, room, nr) {
       console.log(`[interior] API ${Date.now() - t1} ms, ${THINKING}, Versuch ${attempt}, HTTP ${r.status}`);
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
-        if (hit) return Buffer.from(hit.data, 'base64');
+        if (hit) return await stempeln(Buffer.from(hit.data, 'base64'));
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
