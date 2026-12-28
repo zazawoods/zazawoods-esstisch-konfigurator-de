@@ -31,7 +31,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 8; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 9; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -152,6 +152,7 @@ function buildPrompt(c, room, nr = 0) {
       : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
     schwarz ? `THE TABLE IS BLACK. The whole tabletop${leg.wood ? ' and the wooden base are' : ' is'} ${ton}. A brown, grey-brown or natural wood tabletop is wrong.`
       : `The customer chose the wood colour "${name}": ${ton}.`,
+    schwarz ? '' : 'THE TABLETOP SHOWS KNOTS: 10 to 15 clearly visible, almost black-brown oak knots of 2 to 5 cm with swirling grain around them, spread over the whole visible surface, exactly like in image 3. A tabletop without visible knots is wrong.',
     '',
     'REFERENCE IMAGES',
     'Image 1: two 3D views of the exact table. Upper half: three-quarter view. Lower half: view from straight above. The view from above defines the outline of the tabletop: copy its curves, asymmetry, corner radii and length-to-width ratio exactly, seen in perspective. The upper half shows proportions and the position of the base.',
