@@ -3,6 +3,7 @@
 // Der Prompt entsteht komplett hier auf dem Server aus festen Listen; aus dem
 // Browser kommen nur IDs, der 3D-Schnappschuss und optional ein Foto des eigenen
 // Raums, nie freier Text. Raumfotos und ihre Ergebnisse werden nie gespeichert.
+// Fertige Bilder in einem Wohnstil sammelt archiv.js für die interne Galerie.
 //
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht. Ohne Schlüssel bleibt der Button im Shop ausgeblendet.
@@ -15,6 +16,7 @@ const { createHash } = require('crypto');
 const { existsSync, readFileSync } = require('fs');
 const { readFile, writeFile, mkdir } = require('fs/promises');
 const path = require('path');
+const archiv = require('./archiv');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
@@ -229,7 +231,11 @@ const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.
 // Fehlversuch zählt nicht für den Besucher.
 const giveBack = (ip) => usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1));
 
+// Angaben zum Bild für die Galerie, nichts über den Besucher. Die Galerie übersetzt die IDs.
+const infoOf = (c) => ({ form: c.shape, laenge: c.length, breite: c.shape === 'round' ? null : c.width, farbe: COLORS[c.color].name, kante: c.edge, gestell: LEGS[c.leg].name, stil: c.style });
+
 module.exports = function mountInterior(app) {
+  archiv.mount(app, mimeOf, ipOf);
   const live = () => !!process.env.GEMINI_API_KEY;
 
   app.get('/api/interior/status', (req, res) => {
@@ -271,7 +277,7 @@ module.exports = function mountInterior(app) {
     const snapshot = m ? Buffer.from(m[1], 'base64') : null;
     if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
 
-    // Eigener Raum: Ergebnis geht direkt zurück, ohne Datei, Cache oder öffentliche URL.
+    // Eigener Raum: Ergebnis geht direkt zurück, ohne öffentliche URL. Solche Bilder werden nie gespeichert (so steht es auch in der Datenschutzerklärung).
     if (room) {
       const who = ipOf(req), full = take(who), t0 = Date.now();
       if (full) return res.status(429).json({ error: full });
@@ -303,6 +309,7 @@ module.exports = function mountInterior(app) {
         const buf = await callModel(c, snapshot);
         await mkdir(CACHE_DIR, { recursive: true });
         await writeFile(file, buf);
+        await archiv.save(buf, infoOf(c));
         console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
       })().finally(() => { inflight.delete(id); done(ip); });
       inflight.set(id, job);

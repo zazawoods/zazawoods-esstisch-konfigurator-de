@@ -40,7 +40,7 @@
       }
     })();
   </script>
-  <link rel="stylesheet" href="css/styles.css?v=1a9718fb">
+  <link rel="stylesheet" href="css/styles.css?v=5431284a">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -58,7 +58,7 @@
   </script>
   <!-- Warm the module graph in parallel with app.js instead of discovering it one hop later
        (importmap must stay above these — a modulepreload before the map would disable it). -->
-  <link rel="modulepreload" href="js/config.js?v=1a9718fb">
+  <link rel="modulepreload" href="js/config.js?v=5431284a">
   <!-- Mobile perf (2026-08-30): start downloading the initial shape's GLB in
        parallel with the three.js/app module graph instead of after it.
        app.js consumes window.__glbPrefetch in loadGLTF(). -->
@@ -70,8 +70,9 @@
                     'halfrond': 'Halfrond.glb' };
       var shape = new URLSearchParams(location.search).get('shape') || 'rectangle';
       var file = files[shape] || files['rectangle'];
+      var meta = document.querySelector('meta[name="zw-build"]'); // vom Server gesetzt (siehe bundle.js)
       var link = document.querySelector('link[rel="modulepreload"][href^="js/config.js?v="]');
-      var v = link ? link.getAttribute('href').split('v=')[1] : '';
+      var v = meta ? meta.content : link ? link.getAttribute('href').split('v=')[1] : '';
       var url = '../glb%20files%20tables%20and%20legs/' + encodeURIComponent(file) + '?v=' + v;
       window.__glbPrefetch = { file: file,
         promise: fetch(url).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }) };
@@ -82,10 +83,7 @@
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/controls/OrbitControls.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/GLTFLoader.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/loaders/DRACOLoader.js" crossorigin>
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/exporters/GLTFExporter.js" crossorigin>
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/exporters/USDZExporter.js" crossorigin>
   <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin>
-  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.162.0/examples/jsm/utils/TextureUtils.js" crossorigin>
   <link rel="prefetch" href="js/draco/draco_wasm_wrapper.js" as="script">
   <link rel="prefetch" href="js/draco/draco_decoder.wasm" as="fetch" crossorigin>
 </head>
@@ -111,9 +109,6 @@
         <button id="btn-reset-camera" class="viewer-btn" title="Kamera zurücksetzen">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
         </button>
-        <button id="btn-ar" class="viewer-btn" title="In Ihrem Raum ansehen">
-          <span class="ar-label">AR</span>
-        </button>
       </div>
 
       <div class="viewer-controls">
@@ -129,25 +124,6 @@
         <span id="dim-length">200</span> x <span id="dim-width">100</span> x <span id="dim-height">76</span> cm
       </div>
 
-    </div>
-
-    <!-- AR popup for desktop -->
-    <div id="ar-popup" class="ar-popup hidden">
-      <div class="ar-popup-inner">
-        <button id="ar-popup-close" class="ar-popup-close">&times;</button>
-        <div class="ar-popup-icon">
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#b5956b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5z"/>
-            <path d="M2 17l10 5 10-5"/>
-            <path d="M2 12l10 5 10-5"/>
-          </svg>
-        </div>
-        <h3>In Ihrem Raum ansehen</h3>
-        <p>Scannen Sie den QR-Code mit Ihrem Telefon, um den Tisch per AR in Ihren Raum zu stellen.</p>
-        <p style="font-size:11px;color:#aaa;margin:-12px 0 16px;">Nur für iPhone verfügbar</p>
-        <div id="ar-qr" class="ar-qr"></div>
-        <p class="ar-popup-hint">Oder öffnen Sie den Konfigurator auf Ihrem Telefon und tippen Sie auf den AR-Button.</p>
-      </div>
     </div>
 
     <!-- Toast notification -->
@@ -373,6 +349,6 @@
     Konfigurieren
   </button>
 
-  <script type="module" src="js/app.js?v=1a9718fb"></script>
+  <script type="module" src="js/app.js?v=5431284a"></script>
 </body>
 </html>

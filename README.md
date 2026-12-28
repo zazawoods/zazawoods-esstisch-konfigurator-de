@@ -26,6 +26,17 @@ ausschließlich DE. Engine-Änderungen hier machen und in den NL-Klon portieren
   Das Inline-Prefetch-Skript in `index.html` liest die Version aus dem
   modulepreload-Link und braucht keine eigene Änderung.
 
+## Stand 28.12.2026 (Kurzfassung)
+
+- **AR ist komplett entfernt** (Knopf, Export, Upload-Endpunkte, `ar.html`). Ersatz: Interieur-Ansicht
+  (`interior/`, `js/interior.js`). Alte `/ar.html`-Links leiten zum Shop weiter.
+- **`bundle.js`** bündelt beim Serverstart alle Module samt three.js (esbuild). Quelldateien wie gewohnt
+  bearbeiten, es gibt keinen Build-Schritt. `?bundle=0` lädt die Einzeldateien.
+- **GLBs** enthalten nur noch Beine, die angeboten werden (`tools/prune-glb.py`, Originale in der Git-Historie).
+- **Zeichnen bei Bedarf:** `wake()` in app.js. Wer etwas ohne Eingabe animiert, ruft `wake(ms)` auf.
+- **Interne Galerie** `/fotos` (`interior/archiv.js`): Volume + Variablen `FOTOS_PASSWORT_ADMIN`, `FOTOS_CODE_DEVELOPER` in Railway.
+  Gespeichert werden nur Bilder in einem Wohnstil, nie Bilder aus dem Raum eines Kunden.
+
 ## Architektur (Kurzfassung)
 
 - Statisches Frontend (`configurator/`), Express-Server (`server.js`), three.js 0.162

@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gallery · Zaza Woods</title>
+<style>
+:root{--gold:#c4955a;--ink:#24211d;--grau:#746e65;--linie:#e6e1d9;--grund:#f7f5f2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--grund);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+[hidden]{display:none!important}
+button,.b,select,input[type=date]{min-height:42px;padding:0 15px;border:1px solid #d8d2c8;border-radius:10px;background:#fff;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+button:hover{border-color:#9b9386}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.gold{background:var(--gold);border-color:var(--gold);color:#fff;font-weight:600}
+header{position:sticky;top:0;z-index:3;background:rgba(255,255,255,.96);border-bottom:1px solid var(--linie);padding:14px 24px}
+.zeile{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:1500px;margin:0 auto}
+h1{font-size:20px;font-weight:600;margin:0}
+#stand{color:var(--grau);font-size:13px;margin-inline-end:auto}
+.zeile+.zeile{margin-top:12px}
+.zeile label{display:flex;gap:6px;align-items:center;color:var(--grau);font-size:14px}
+input[type=date]{padding:0 10px;cursor:text}
+.schalter{display:flex}
+.schalter button{border-radius:0;margin-inline-start:-1px}
+.schalter button:first-child{border-start-start-radius:10px;border-end-start-radius:10px}.schalter button:last-child{border-start-end-radius:10px;border-end-end-radius:10px}
+[aria-pressed=true]{background:var(--ink)!important;color:#fff;border-color:var(--ink)}
+main{max-width:1548px;margin:0 auto;padding:20px 24px 110px}
+h2{font-size:14px;font-weight:600;color:var(--grau);margin:22px 0 10px}
+h2:first-child{margin-top:0}
+.gitter{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.foto{position:relative;border-radius:12px;overflow:hidden;background:#e9e5de;aspect-ratio:16/10}
+.foto>.auf{all:unset;display:block;width:100%;height:100%;cursor:zoom-in}
+.foto>.auf:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.foto img{width:100%;height:100%;object-fit:cover;display:block}
+.foto .text{position:absolute;left:0;right:0;bottom:0;padding:26px 12px 9px;background:linear-gradient(transparent,rgba(0,0,0,.68));color:#fff;font-size:12.5px;line-height:1.35;pointer-events:none}
+.foto .haken{position:absolute;inset-inline-start:10px;top:10px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);color:transparent;font-size:16px;line-height:1}
+.foto .stern{position:absolute;inset-inline-end:10px;top:10px;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:50%;background:rgba(0,0,0,.3);color:#fff;font-size:17px;line-height:1}
+.foto .stern[aria-pressed=true]{background:#fff!important;color:var(--gold)}
+.foto.an{box-shadow:0 0 0 4px var(--gold)}
+.foto.an .haken{background:var(--gold)!important;border-color:#fff;color:#fff}
+#leer{padding:70px 20px;text-align:center;color:var(--grau)}
+#mehr{display:block;margin:26px auto 0}
+#leiste{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:4;background:var(--ink);color:#fff;border-radius:16px;padding-block:10px;padding-inline:20px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.28);max-width:calc(100vw - 24px)}
+#leiste span{white-space:nowrap;margin-inline-end:6px}
+#leiste button:not(.gold){background:transparent;color:#fff;border-color:#6d665c}
+button.rot{background:#a3341f!important;border-color:#a3341f!important;color:#fff!important}
+#login{max-width:350px;margin:14vh auto 0;background:#fff;border:1px solid var(--linie);border-radius:18px;padding:30px}
+#login label{display:block;margin-top:14px;color:var(--grau);font-size:14px}
+#login input{width:100%;height:48px;margin:6px 0 12px;padding:0 13px;font-size:16px;border:1px solid #c9c2b6;border-radius:10px}
+#login button,#login select{width:100%;min-height:48px;margin-top:6px}
+#allewahl{margin-inline-start:auto}
+#msg{color:#a3341f;font-size:14px;margin:12px 0 0;min-height:20px}
+#gross{position:fixed;inset:0;z-index:6;background:#171512;display:flex;flex-direction:column}
+#kopf,#fuss{display:flex;gap:8px;align-items:center;padding:12px 16px;color:#fff;flex-wrap:wrap}
+#titel{margin-inline-end:auto;font-size:14px;line-height:1.4;min-width:0}
+#titel small{display:block;color:#b8b0a4;font-size:12.5px}
+#gross button{background:#2b2824;color:#fff;border-color:#46413a}
+#gross button.gold{background:var(--gold);border-color:var(--gold)}
+#flaeche{flex:1;min-height:0;overflow:hidden;position:relative;touch-action:none;cursor:zoom-in}
+#flaeche.nah{cursor:grab}
+#flaeche img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:0 0;user-select:none;-webkit-user-drag:none}
+#fuss{justify-content:center}
+#fuss output{min-width:54px;text-align:center;font-size:13px;color:#b8b0a4}
+@media(max-width:700px){header{padding:12px 14px;position:static}main{padding:14px 14px 120px}.gitter{grid-template-columns:repeat(2,1fr);gap:8px}.foto .text{display:none}#leiste{width:calc(100vw - 24px);flex-wrap:wrap;justify-content:center}.zeile label{flex:1 1 40%}.zeile input[type=date]{flex:1;min-width:0}}
+</style>
+</head>
+<body>
+<form id="login" hidden>
+  <h1><span data-t="titel"></span> Zaza Woods</h1>
+  <label for="nutzer" data-t="benutzer"></label>
+  <input id="nutzer" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" dir="ltr" required>
+  <label for="pw" data-t="passwort"></label>
+  <input id="pw" type="password" autocomplete="current-password" dir="ltr" required>
+  <button type="submit" class="gold" data-t="anmelden"></button>
+  <p id="msg" role="alert"></p>
+  <label><span data-t="sprache"></span><select class="sprache"></select></label>
+</form>
+
+<div id="app" hidden>
+  <header>
+    <div class="zeile">
+      <h1 data-t="titel"></h1><span id="stand" aria-live="polite"></span>
+      <select class="sprache" data-a="sprache"></select><button id="neu" data-t="aktualisieren"></button><button id="raus" data-t="abmelden"></button>
+    </div>
+    <div class="zeile">
+      <div class="schalter" role="group" data-a="anzeigen"><button data-f="alle" aria-pressed="true" data-t="alle"></button><button data-f="stern" aria-pressed="false">★ <span data-t="favoriten"></span></button></div>
+      <label><span data-t="von"></span> <input type="date" id="von"></label><label><span data-t="bis"></span> <input type="date" id="bis"></label>
+      <button id="zeitweg" data-t="datumWeg" hidden></button>
+      <button id="allewahl" data-t="alleWaehlen"></button>
+      <button id="alleladen" class="gold"></button>
+    </div>
+  </header>
+  <main><div id="liste"></div><button id="mehr" data-t="mehr" hidden></button></main>
+  <div id="leiste" hidden><span id="anzahl"></span><button id="wahlladen" class="gold" data-t="laden"></button><button id="wahlweg"></button><button id="wahlaus" data-t="auswahlWeg"></button></div>
+</div>
+
+<div id="gross" hidden role="dialog" aria-modal="true" data-a="ansicht">
+  <div id="kopf"><div id="titel"></div><button id="gstern"></button><button id="gladen" class="gold" data-t="laden"></button><button id="gzu" data-a="schliessen">✕</button></div>
+  <div id="flaeche" dir="ltr"><img alt="" draggable="false"></div>
+  <div id="fuss" dir="ltr"><button id="links">←</button><button id="minus" data-a="kleiner">−</button><output id="zoom">100 %</output><button id="plus" data-a="groesser">+</button><button id="rechts">→</button></div>
+</div>
+<form id="zip" method="post" action="/fotos/zip" hidden><input type="hidden" name="namen"></form>
+<script src="/fotos/galerie-texte.js"></script>
+<script src="/fotos/galerie.js"></script>
+</body>
+</html>

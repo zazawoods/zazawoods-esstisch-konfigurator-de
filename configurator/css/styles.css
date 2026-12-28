@@ -222,37 +222,7 @@ body {
   z-index: 10;
 }
 
-/* AR Button */
-.ar-btn {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  padding: 10px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-white);
-  color: var(--color-text);
-  cursor: pointer;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  box-shadow: var(--shadow-md);
-  transition: var(--transition);
-  z-index: 10;
-}
-.ar-btn:hover {
-  background: var(--color-text);
-  color: var(--color-white);
-  border-color: var(--color-text);
-}
-.ar-btn:hover svg { stroke: var(--color-white); }
-.ar-btn.loading { opacity: 0.6; pointer-events: none; }
-
-/* AR Popup (desktop) */
+/* Fenster (Teilen, Gespeichert) – der Klassenname stammt noch vom früheren AR-Fenster */
 .ar-popup {
   position: fixed;
   top: 0; left: 0; right: 0; bottom: 0;
@@ -285,7 +255,6 @@ body {
   line-height: 1;
 }
 .ar-popup-close:hover { color: #333; }
-.ar-popup-icon { margin-bottom: 16px; }
 .ar-popup-inner h3 {
   font-size: 18px;
   font-weight: 600;
@@ -298,18 +267,6 @@ body {
   margin: 0 0 20px;
   line-height: 1.5;
 }
-.ar-qr {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 16px;
-}
-.ar-qr canvas { border-radius: 8px; }
-.ar-popup-hint {
-  font-size: 12px !important;
-  color: #999 !important;
-  margin: 0 !important;
-}
-
 /* Toast */
 .toast {
   position: fixed;
@@ -1625,16 +1582,14 @@ html, body {
 .zw-info-tip { position: fixed; z-index: 9999; max-width: 260px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.14); font: 12px/1.45 var(--font); color: var(--color-text-light); pointer-events: none; }
 .zw-info-tip strong { display: block; font-size: 13px; color: var(--color-text); margin-bottom: 3px; }
 
-/* Eigentümer 2026-12-24: die 4 Knöpfe (Speichern, Teilen, AR, Kamera) oben im 3D-Fenster; AR als Text */
+/* Eigentümer 2026-12-24: die Knöpfe (Speichern, Teilen, Kamera) oben im 3D-Fenster */
 .viewer-controls { top: 20px; bottom: auto !important; }
 .viewer-controls-right { top: 20px; bottom: auto !important; }
 @media (max-width: 900px) { .viewer-controls { top: 14px; } .viewer-controls-right { top: 14px; right: 14px; } }
-.ar-label { font: 700 14px/1 var(--font); letter-spacing: 0.04em; }
-/* Mobil: die 4 Viewer-Knöpfe auf 80 % (Eigentümer 2026-12-24) */
+/* Mobil: die Viewer-Knöpfe auf 80 % (Eigentümer 2026-12-24) */
 @media (max-width: 900px) {
   .viewer-controls .viewer-btn, .viewer-controls-right .viewer-btn { width: 35px; height: 35px; }
   .viewer-controls .viewer-btn svg, .viewer-controls-right .viewer-btn svg { width: 14px; height: 14px; }
-  .viewer-controls-right .ar-label { font-size: 11px; }
   .viewer-controls { gap: 6px; }
   .viewer-controls-right { gap: 8px; }
 }

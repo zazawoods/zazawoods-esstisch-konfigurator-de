@@ -8,6 +8,8 @@
   "dependencies": {
     "acorn": "^8.17.0",
     "compression": "^1.8.1",
-    "express": "^4.21.0"
+    "esbuild": "0.28.2",
+    "express": "^4.21.0",
+    "three": "0.162.0"
   }
 }

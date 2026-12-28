@@ -1,7 +1,6 @@
 const express = require('express');
 const compression = require('compression');
 const { writeFile, readFile, mkdir } = require('fs/promises');
-const { randomBytes } = require('crypto');
 const { existsSync } = require('fs');
 const path = require('path');
 
@@ -23,12 +22,11 @@ app.use((req, res, next) => {
 // else (HTML/CSS/JS/JSON/wasm) is compressed as usual.
 app.use(compression({
   filter: (req, res) => {
-    if (/\.(?:glb|usdz|png|jpe?g|webp|zip)(?:\?|$)/i.test(req.path)) return false;
+    if (/\.(?:glb|png|jpe?g|webp|zip)(?:\?|$)/i.test(req.path)) return false;
     return compression.filter(req, res);
   }
 }));
 const PORT = process.env.PORT || 3000;
-const TEMP_DIR = '/tmp/ar-models';
 
 // CORS for API routes
 app.use('/api', (req, res, next) => {
@@ -71,94 +69,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// API: upload-glb
-app.get('/api/upload-glb', async (req, res) => {
-  const id = req.query.id;
-  if (!id || !/^[a-f0-9]+$/.test(id)) {
-    return res.status(400).json({ error: 'Invalid ID' });
-  }
-  try {
-    const data = await readFile(`${TEMP_DIR}/${id}.glb`);
-    res.setHeader('Content-Type', 'model/gltf-binary');
-    res.setHeader('Content-Disposition', `inline; filename="table-${id}.glb"`);
-    res.setHeader('Cache-Control', 'public, max-age=600');
-    return res.status(200).send(data);
-  } catch {
-    return res.status(404).json({ error: 'Model not found or expired' });
-  }
-});
-
-app.post('/api/upload-glb', async (req, res) => {
-  try {
-    const chunks = [];
-    for await (const chunk of req) {
-      chunks.push(chunk);
-    }
-    const buffer = Buffer.concat(chunks);
-
-    if (buffer.length < 100) {
-      return res.status(400).json({ error: 'Empty or invalid GLB' });
-    }
-    if (buffer.length > 20 * 1024 * 1024) {
-      return res.status(413).json({ error: 'File too large (max 20MB)' });
-    }
-
-    const id = randomBytes(8).toString('hex');
-
-    if (!existsSync(TEMP_DIR)) {
-      await mkdir(TEMP_DIR, { recursive: true });
-    }
-
-    await writeFile(`${TEMP_DIR}/${id}.glb`, buffer);
-
-    const host = req.headers.host || 'localhost:3000';
-    const protocol = req.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
-    const url = `${protocol}://${host}/api/upload-glb?id=${id}`;
-
-    return res.status(200).json({ url, id });
-  } catch (err) {
-    console.error('Upload error:', err);
-    return res.status(500).json({ error: 'Upload failed' });
-  }
-});
-
-// API: upload-usdz (POST) — hosts the client-exported USDZ so iOS Quick Look
-// can open it via a plain URL (blob:/rel=ar links don't launch Quick Look from
-// inside the shop iframe).
-app.post('/api/upload-usdz', async (req, res) => {
-  try {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const buffer = Buffer.concat(chunks);
-    if (buffer.length < 1000) return res.status(400).json({ error: 'Empty or invalid USDZ' });
-    if (buffer.length > 30 * 1024 * 1024) return res.status(413).json({ error: 'File too large (max 30MB)' });
-    const id = randomBytes(8).toString('hex');
-    if (!existsSync(TEMP_DIR)) await mkdir(TEMP_DIR, { recursive: true });
-    await writeFile(`${TEMP_DIR}/${id}.usdz`, buffer);
-    const host = req.headers.host || 'localhost:3000';
-    const protocol = req.headers['x-forwarded-proto'] || (host.includes('localhost') ? 'http' : 'https');
-    const url = `${protocol}://${host}/api/usdz/${id}.usdz`;
-    return res.status(200).json({ url, id });
-  } catch (err) {
-    console.error('upload-usdz error:', err);
-    return res.status(500).json({ error: 'Upload failed' });
-  }
-});
-
-// Serve hosted USDZ with the exact MIME type Quick Look expects.
-app.get('/api/usdz/:name', async (req, res) => {
-  const name = req.params.name;
-  if (!/^[a-f0-9]+\.usdz$/.test(name)) return res.status(400).json({ error: 'Invalid name' });
-  try {
-    const data = await readFile(`${TEMP_DIR}/${name}`);
-    res.setHeader('Content-Type', 'model/vnd.usdz+zip');
-    res.setHeader('Content-Disposition', `inline; filename="zazawoods-tisch.usdz"`);
-    res.setHeader('Cache-Control', 'public, max-age=600');
-    return res.status(200).send(data);
-  } catch {
-    return res.status(404).json({ error: 'Model not found or expired' });
-  }
-});
+// AR gibt es seit 28.12.2026 nicht mehr (ersetzt durch die Interieur-Ansicht).
+// Alte QR-Codes führen zum Konfigurator im Shop.
+app.get(['/ar.html', '/configurator/ar.html'], (req, res) => res.redirect(302, 'https://zazawoods.de/pages/esstisch-konfigurator'));
 
 // API: upload-icon (POST) — persists rendered PNG icons to /tmp/icons/
 app.post('/api/upload-icon', async (req, res) => {
@@ -425,7 +338,9 @@ app.get('/api/live-prices', async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   const now = Date.now();
   const stale = !_livePriceCache.data || (now - _livePriceCache.at) > LIVE_PRICE_TTL;
-  if (stale || req.query.force === '1') await refreshLivePrices(req.query.force === '1' ? 'force' : 'request');
+  // Gibt es schon Preise, sofort antworten und im Hintergrund erneuern (der Client fragt jede Minute nach).
+  if (req.query.force === '1' || !_livePriceCache.data) await refreshLivePrices(req.query.force === '1' ? 'force' : 'request');
+  else if (stale) refreshLivePrices('request');
   if (!_livePriceCache.data) return res.status(200).json({ updatedAt: null, prices: {}, discountPct: 0 });
   return res.status(200).json({
     updatedAt: _livePriceCache.updatedAt,
@@ -437,13 +352,20 @@ app.get('/api/live-prices', async (req, res) => {
 // Interieur-Ansicht (siehe interior/index.js)
 require('./interior')(app);
 
+// Startseite mit gebündeltem JavaScript (siehe bundle.js). Schlägt das Bündeln
+// fehl, liefern die Zeilen darunter die unveränderten Einzeldateien aus.
+require('./bundle')(app);
+
 // Serve static files from /configurator (HTML/CSS/JS: no-cache, must revalidate every request).
 // Mounted at BOTH "/" and "/configurator": index.html has <base href="/configurator/">, so the
-// app requests /configurator/css/..., /configurator/js/..., while /ar.html & friends live at root.
+// app requests /configurator/css/..., /configurator/js/..., other pages live at root.
 const configuratorStatic = express.static(path.join(__dirname, 'configurator'), {
   etag: true,
   setHeaders: (res, filePath) => {
-    if (/\.(?:html?|css|js|mjs|json)$/i.test(filePath)) {
+    if (/[\\/]draco[\\/]/.test(filePath)) {
+      // Draco-Decoder ändert sich nie
+      res.setHeader('Cache-Control', 'public, max-age=2592000, immutable');
+    } else if (/\.(?:html?|css|js|mjs|json)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     } else {
       // textures/swatches/images/wasm: URLs carry ?v=BUILD_VERSION, safe to cache long
