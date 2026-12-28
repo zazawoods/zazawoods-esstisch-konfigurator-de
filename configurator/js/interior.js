@@ -9,7 +9,10 @@ const ERRORS = {
   room: 'Dieses Foto konnte nicht verwendet werden. Bitte wählen Sie ein anderes Foto (JPG oder PNG).',
   unsupported: 'Für diese Kombination ist die Interieur-Ansicht noch nicht verfügbar.'
 };
-const WAIT = ['Ihr Tisch wird vorbereitet…', 'Der Raum wird eingerichtet…', 'Licht und Schatten werden gesetzt…', 'Gleich ist Ihr Bild fertig…'];
+const WAIT = ['Ihr Tisch wird vorbereitet…', 'Der Raum wird eingerichtet…', 'Licht und Schatten werden gesetzt…', 'Gleich sind Ihre Bilder fertig…'];
+const MERKEN = 'zw-interieur-bilder'; // Bilder dieser Browser-Sitzung, verschwinden mit dem Tab
+const svg = (d) => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${d}</svg>`;
+const PFEIL_L = svg('<path d="M15 5l-7 7 7 7"/>'), PFEIL_R = svg('<path d="M9 5l7 7-7 7"/>');
 
 const CSS = `
 .interior-btn{position:absolute;top:24px;left:50%;transform:translateX(-50%);height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--color-border);background:var(--color-white);color:var(--color-text);font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--shadow-sm);white-space:nowrap;z-index:5}
@@ -43,7 +46,31 @@ const CSS = `
 .interior-limit{margin:-8px 0 12px;font-size:11.5px;line-height:1.4;color:#777}
 .interior-or{margin:14px 0 8px;font-size:13px;color:#666}
 .interior-box [hidden]{display:none!important}
-@media(max-width:900px){.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
+.interior-stage.bild{cursor:zoom-in}
+.interior-nav,.interior-gross{position:absolute;width:44px;height:44px;border:0;border-radius:50%;background:rgba(255,255,255,.92);color:#222;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 5px rgba(0,0,0,.25);padding:0}
+.interior-nav{top:50%;margin-top:-22px}
+.interior-nav.l{left:10px}.interior-nav.r{right:10px}
+.interior-gross{right:10px;bottom:10px}
+.interior-zahl{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 11px;border-radius:12px}
+.interior-stage.busy .interior-nav,.interior-stage.busy .interior-gross,.interior-stage.busy .interior-zahl{display:none}
+.interior-serie{margin:0 0 12px}
+.interior-serie p{margin:0 0 6px;font-size:12px;color:#666}
+.interior-serie div{display:flex;gap:8px;overflow-x:auto;padding:2px}
+.interior-serie button{flex:0 0 auto;width:84px;height:52px;padding:0;border:0;border-radius:7px;overflow:hidden;cursor:pointer;background:#f0eeea}
+.interior-serie button[aria-pressed=true]{box-shadow:0 0 0 2px #c4955a}
+.interior-serie button:disabled{opacity:.6}
+.interior-serie img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;-webkit-touch-callout:none}
+.interior-lupe{position:fixed;inset:0;z-index:10000;background:#111;touch-action:none;overflow:hidden;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.interior-lupe>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%;pointer-events:none}
+.interior-lupe .interior-x{color:#222;background:rgba(255,255,255,.92);border-radius:50%;width:44px;height:44px;top:12px;right:12px}
+.interior-lupe .interior-werk{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.94);border-radius:24px;padding:2px 6px;color:#222;font-size:13px;white-space:nowrap}
+.interior-werk button{width:44px;height:44px;border:0;background:none;font-size:22px;line-height:1;color:#222;cursor:pointer}
+.interior-werk button:disabled{opacity:.35}
+.interior-werk span{min-width:46px;text-align:center}
+.interior-lupe small{position:absolute;left:12px;right:12px;bottom:10px;text-align:center;font-size:11px;color:#cfcfcf}
+.interior-ki{margin:0 0 12px;font-size:11.5px;line-height:1.4;color:#777}
+.interior-limit{margin-bottom:2px!important}
+@media(max-width:900px){.interior-lupe .interior-nav{top:auto;bottom:88px}.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
 @media(max-width:400px){.interior-btn{left:calc(50% + 18px)}}
 @media(max-width:345px){.interior-btn{padding:0 10px}.interior-btn svg{display:none}}
 @media(min-width:901px) and (max-height:820px){.interior-stage{max-height:46vh}}
@@ -75,15 +102,26 @@ export function initInterior(cfg) {
       <button type="button" class="interior-x" aria-label="Schließen">&times;</button>
       <h3 id="interior-title">Ihr Tisch im Interieur</h3>
       <p class="interior-sum"></p>
-      <div class="interior-stage"><img alt=""><div class="interior-wait"><div class="mini-spinner"></div><span role="status"></span></div><span class="interior-tag" hidden></span></div>
+      <div class="interior-stage"><img alt=""><div class="interior-wait"><div class="mini-spinner"></div><span role="status"></span></div><span class="interior-tag" hidden></span><button type="button" class="interior-nav l" aria-label="Vorheriges Bild" hidden>${PFEIL_L}</button><button type="button" class="interior-nav r" aria-label="Nächstes Bild" hidden>${PFEIL_R}</button><span class="interior-zahl" hidden></span><button type="button" class="interior-gross" aria-label="Bild vergrößern" hidden>${svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>')}</button></div>
       <p class="interior-note" aria-live="polite"></p>
+      <div class="interior-serie" hidden><p>Ihre Bilder aus dieser Sitzung</p><div role="group" aria-label="Ihre Bilder aus dieser Sitzung"></div></div>
       <p class="interior-limit"></p>
+      <p class="interior-ki">Die Bilder werden mit künstlicher Intelligenz (KI) erstellt. Farbe, Maserung, Größe und Details können vom echten Produkt abweichen. Maßgeblich ist Ihre Konfiguration.</p>
       <div class="interior-row"><button type="button" class="interior-up"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right:8px"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg><span>Foto vom eigenen Raum hochladen</span></button><button type="button" class="interior-del" hidden>Foto entfernen</button><input type="file" class="interior-file" accept="image/*" aria-label="Foto vom eigenen Raum" hidden></div>
       <p class="interior-or">oder Wohnstil wählen:</p>
       <div class="interior-row interior-styles" role="group" aria-label="Wohnstil">${STYLES.map(([id, n]) => `<button type="button" data-style="${id}">${n}</button>`).join('')}</div>
-      <div class="interior-row"><button type="button" class="main interior-go">Bild erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
+      <div class="interior-row"><button type="button" class="main interior-go">2 Bilder erstellen</button><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
     </div>`;
   document.body.append(pop);
+  const lupe = document.createElement('div');
+  lupe.className = 'interior-lupe';
+  lupe.hidden = true;
+  lupe.style.display = 'none';
+  lupe.setAttribute('role', 'dialog');
+  lupe.setAttribute('aria-modal', 'true');
+  lupe.setAttribute('aria-label', 'Bild in groß');
+  lupe.innerHTML = `<img alt=""><button type="button" class="interior-x" aria-label="Große Ansicht schließen">&times;</button><button type="button" class="interior-nav l" aria-label="Vorheriges Bild">${PFEIL_L}</button><button type="button" class="interior-nav r" aria-label="Nächstes Bild">${PFEIL_R}</button><div class="interior-werk"><button type="button" class="minus" aria-label="Verkleinern">−</button><span aria-live="polite">100 %</span><button type="button" class="plus" aria-label="Vergrößern">+</button></div><small>KI-Bild, kann vom echten Produkt abweichen</small>`;
+  document.body.append(lupe);
 
   const $ = (s) => pop.querySelector(s);
   const stage = $('.interior-stage'), img = $('.interior-stage img'), note = $('.interior-note'), go = $('.interior-go');
@@ -92,7 +130,7 @@ export function initInterior(cfg) {
   let room = null; // { url, ratio } – Foto bleibt nur in dieser geöffneten Seite
   let current = 'modern', snap = null, model = null, config = null, run = 0, ctrl = null, timer = null;
   // Tageslimit: Zufallsnummer für dieses Gerät, enthält nichts über den Kunden.
-  let quota = { limit: 5, rest: null, reset: null }, geraet = '';
+  let quota = { limit: 3, rest: null, reset: null }, geraet = '';
   try { geraet = localStorage.getItem('zw-interieur-geraet') || ''; } catch (e) { /* gesperrt: Server zählt nach Anschluss */ }
   function eigeneNummer() {
     if (!geraet) {
@@ -106,17 +144,98 @@ export function initInterior(cfg) {
   function wannFrei() {
     if (!quota.reset) return '';
     const d = new Date(quota.reset), uhr = d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
-    return ` Neue Bilder sind ${d.toDateString() === new Date().toDateString() ? 'heute' : 'morgen'} ab ${uhr} Uhr möglich.`;
+    return ` Neue Anfragen sind ${d.toDateString() === new Date().toDateString() ? 'heute' : 'morgen'} ab ${uhr} Uhr möglich.`;
   }
-  const limitText = () => `Sie haben das Limit von ${quota.limit} Bildern pro Tag erreicht. Es wird 24 Stunden nach Ihrem ersten Bild zurückgesetzt.${wannFrei()}`;
+  const limitText = () => `Sie haben das Limit von ${quota.limit} Anfragen pro Tag erreicht. Es wird 24 Stunden nach Ihrer ersten Anfrage zurückgesetzt.${wannFrei()}`;
   function zeigeLimit(j) {
     if (j && typeof j.limit === 'number') quota = { limit: j.limit, rest: j.rest, reset: j.reset };
     const p = $('.interior-limit');
     p.hidden = !quota.limit;
-    p.textContent = `Maximal ${quota.limit} Bilder pro Tag und Gerät.` + (gesperrt() ? ` Tageslimit erreicht.${wannFrei()}` : quota.rest !== null && quota.rest < quota.limit ? ` Noch ${quota.rest} übrig.` : '');
+    p.textContent = `Maximal ${quota.limit} Anfragen mit je 2 Bildern pro Tag und Gerät.` + (gesperrt() ? ` Tageslimit erreicht.${wannFrei()}` : quota.rest !== null && quota.rest < quota.limit ? ` Noch ${quota.rest} übrig.` : '');
     go.disabled = stage.classList.contains('busy') || gesperrt();
   }
-  const shown = {}; // Stil → nächste Bildvariante
+  const shown = {}; // Tisch + Stil → nächste Bildvariante
+
+  // ── Bilder dieser Sitzung ──
+  // [{ urls, tisch, text, stil, raum }], neueste zuerst. Fotos im eigenen Raum bleiben nur im Browser des Kunden.
+  let serie = [], akt = null, nr = 0; // akt = gezeigte Anfrage (null = 3D-Vorschau), nr = Bild darin
+  try { const a = JSON.parse(sessionStorage.getItem(MERKEN) || '[]'); if (Array.isArray(a)) serie = a.filter((x) => x && Array.isArray(x.urls) && x.urls.length && x.urls.every((u) => /^(\/api\/interior\/image\/[a-z0-9-]+\.jpg|data:image\/jpeg;base64,[A-Za-z0-9+/=]+)$/.test(u))); } catch (e) { /* ohne Speicher nur bis zum Neuladen */ }
+  function merken() {
+    // Wird der Speicher zu voll, fallen die ältesten Bilder zuerst weg.
+    for (let n = serie.length; n >= 0; n--) try { sessionStorage.setItem(MERKEN, JSON.stringify(serie.slice(0, n))); return; } catch (e) { /* kürzer versuchen */ }
+  }
+  const tischId = () => JSON.stringify(config);
+  function leiste() {
+    const box = $('.interior-serie'), zeile = box.querySelector('div');
+    box.hidden = !serie.length;
+    zeile.textContent = '';
+    serie.forEach((a) => a.urls.forEach((u, i) => {
+      const b = document.createElement('button'), m = document.createElement('img');
+      b.type = 'button'; m.src = u; m.alt = '';
+      b.setAttribute('aria-label', `Bild ${i + 1}: ${a.text}`);
+      b.setAttribute('aria-pressed', String(a === akt && i === nr));
+      b.disabled = stage.classList.contains('busy');
+      m.addEventListener('error', () => weg(a, u));
+      b.addEventListener('click', () => zeige(a, i));
+      b._bild = [a, i];
+      b.append(m); zeile.append(b);
+    }));
+  }
+  function weg(a, u) { // Bild gibt es auf dem Server nicht mehr
+    a.urls = a.urls.filter((x) => x !== u);
+    if (!a.urls.length) serie = serie.filter((x) => x !== a);
+    merken();
+    if (a === akt) { if (a.urls.length) zeige(a, 0); else reset(); } else leiste();
+  }
+  function zeige(a, i) {
+    akt = a; nr = (i + a.urls.length) % a.urls.length;
+    img.src = a.urls[nr];
+    img.alt = a.raum ? 'KI-Visualisierung Ihres Tisches in Ihrem Raum' : 'KI-Visualisierung Ihres Tisches in einem Wohnraum';
+    stage.classList.add('bild');
+    stage.classList.toggle('room', !!a.raum);
+    stage.style.aspectRatio = a.raum ? String(a.raum) : '';
+    tag.hidden = false;
+    tag.textContent = a.demo ? 'Beispielbild (Test)' : 'KI-Visualisierung';
+    const zwei = a.urls.length > 1, selbe = a.tisch === tischId();
+    stage.querySelectorAll('.interior-nav').forEach((b) => { b.hidden = !zwei; });
+    $('.interior-zahl').hidden = !zwei;
+    $('.interior-zahl').textContent = `${nr + 1} / ${a.urls.length}`;
+    $('.interior-gross').hidden = false;
+    // Älteres Bild mit anderer Konfiguration: klar dazuschreiben, nichts Falsches in den Warenkorb legen.
+    cart.hidden = !selbe;
+    message((selbe ? '' : 'Dieses Bild zeigt eine frühere Auswahl: ' + a.text + '. ') + (zwei ? 'Mit den Pfeilen wechseln Sie zwischen den Bildern. ' : '') + 'Zum Vergrößern auf das Bild tippen.');
+    leiste();
+    if (!lupe.hidden) lupeZeige();
+  }
+  const blaettern = (d) => { if (akt && akt.urls.length > 1) zeige(akt, nr + d); };
+
+  // ── Große Ansicht: Tasten, Mausrad, zwei Finger, Doppeltipp, Ziehen ──
+  const gross = lupe.querySelector('img');
+  let z = 1, vx = 0, vy = 0;
+  const finger = new Map();
+  let griff = null, tipp = 0, bewegt = 0;
+  function lage() {
+    const mx = Math.max(0, (z - 1) * innerWidth / 2), my = Math.max(0, (z - 1) * innerHeight / 2);
+    vx = Math.min(mx, Math.max(-mx, vx)); vy = Math.min(my, Math.max(-my, vy));
+    gross.style.transform = `translate(${vx}px,${vy}px) scale(${z})`;
+    lupe.querySelector('.interior-werk span').textContent = `${Math.round(z * 100)} %`;
+    lupe.querySelector('.minus').disabled = z <= 1;
+    lupe.querySelector('.plus').disabled = z >= 4;
+    lupe.style.cursor = z > 1 ? 'grab' : 'zoom-in';
+  }
+  function zoom(neu, px = innerWidth / 2, py = innerHeight / 2) {
+    neu = Math.min(4, Math.max(1, neu));
+    const cx = px - innerWidth / 2, cy = py - innerHeight / 2, k = neu / z;
+    vx = cx - (cx - vx) * k; vy = cy - (cy - vy) * k; z = neu;
+    lage();
+  }
+  function lupeZeige() {
+    gross.src = akt.urls[nr]; gross.alt = img.alt;
+    lupe.querySelectorAll('.interior-nav').forEach((b) => { b.style.display = akt.urls.length > 1 ? '' : 'none'; });
+    z = 1; vx = vy = 0; lage();
+  }
+  function lupeAuf() { if (!akt || stage.classList.contains('busy')) return; lupe.hidden = false; lupe.style.display = ''; lupeZeige(); lupe.querySelector('.interior-x').focus(); }
+  function lupeZu() { lupe.hidden = true; lupe.style.display = 'none'; finger.clear(); griff = null; $('.interior-gross').focus(); }
 
   function readConfig() {
     const s = cfg.state, leg = cfg.legObjects[cfg.activeLegIndex];
@@ -174,7 +293,7 @@ export function initInterior(cfg) {
   function setBusy(on) {
     stage.classList.toggle('busy', on);
     go.disabled = on || gesperrt();
-    pop.querySelectorAll('[data-style],.interior-up,.interior-del').forEach((b) => { b.disabled = on; });
+    pop.querySelectorAll('[data-style],.interior-up,.interior-del,.interior-serie button').forEach((b) => { b.disabled = on; });
     clearInterval(timer);
     if (on) { let i = 0; wait.textContent = WAIT[0]; timer = setInterval(() => { i = Math.min(i + 1, WAIT.length - 1); wait.textContent = WAIT[i]; }, 6000); }
   }
@@ -187,6 +306,10 @@ export function initInterior(cfg) {
   function reset() {
     img.src = room ? room.url : snap;
     img.alt = room ? 'Foto Ihres Raums' : 'Ihr Tisch in der 3D-Vorschau';
+    akt = null; nr = 0;
+    stage.classList.remove('bild');
+    stage.querySelectorAll('.interior-nav,.interior-zahl,.interior-gross').forEach((b) => { b.hidden = true; });
+    leiste();
     stage.classList.toggle('room', !!room);
     stage.style.aspectRatio = room ? String(room.ratio) : '';
     cart.hidden = tag.hidden = true;
@@ -194,9 +317,9 @@ export function initInterior(cfg) {
     $('.interior-styles').hidden = $('.interior-or').hidden = !!room;
     del.hidden = !room;
     up.querySelector('span').textContent = room ? 'Anderes Foto wählen' : handy() ? 'Foto vom eigenen Raum machen' : 'Foto vom eigenen Raum hochladen';
-    go.textContent = room ? 'Tisch in meinen Raum stellen' : 'Bild erstellen';
+    go.textContent = room ? 'Tisch in meinen Raum stellen' : '2 Bilder erstellen';
     message(room
-      ? 'Ihr Foto wird zum Erstellen des Bildes an Google übermittelt und von uns nicht gespeichert. Bitte keine Fotos mit Personen verwenden.'
+      ? 'Ihr Foto wird zum Erstellen der Bilder an Google übermittelt und von uns nicht gespeichert. Bitte keine Fotos mit Personen verwenden.'
       : (handy() ? 'Wählen Sie einen Wohnstil oder machen Sie ein Foto Ihres Raums.' : 'Wählen Sie einen Wohnstil oder laden Sie ein Foto Ihres Raums hoch.') + ' Das Erstellen kann bis zu einer Minute dauern.');
   }
 
@@ -233,9 +356,10 @@ export function initInterior(cfg) {
       cfg.showToast('Die Interieur-Ansicht ist gerade nicht verfügbar.');
       return;
     } finally { btn.disabled = false; }
-    Object.keys(shown).forEach((k) => delete shown[k]);
     $('.interior-sum').textContent = cfg.getConfigSummaryText().join(' · ');
     reset();
+    const schon = !room && serie.find((a) => a.tisch === tischId()); // zu genau diesem Tisch gibt es schon Bilder
+    if (schon) zeige(schon, 0);
     pop.hidden = false;
     go.focus();
     zeigeLimit();
@@ -245,12 +369,22 @@ export function initInterior(cfg) {
       if (gesperrt() && !stage.classList.contains('busy')) message(limitText(), true);
     } catch (e) { /* der Server prüft ohnehin beim Erstellen */ }
   }
-  function close() { run++; if (ctrl) ctrl.abort(); setBusy(false); pop.hidden = true; btn.focus(); }
+  // Läuft gerade eine Anfrage, darf sie zu Ende laufen: Die Bilder liegen danach in der Sitzung.
+  function close() { if (!lupe.hidden) lupeZu(); run++; setBusy(false); pop.hidden = true; btn.focus(); }
+
+  // Raumbilder passen nur verkleinert in den Sitzungsspeicher.
+  function klein(p) {
+    const k = Math.min(1, 1376 / Math.max(p.naturalWidth, p.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(p.naturalWidth * k); c.height = Math.round(p.naturalHeight * k);
+    c.getContext('2d').drawImage(p, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.86);
+  }
 
   async function generate() {
     const mine = ++run, styleId = current;
     eigeneNummer();
-    const vorher = { cart: cart.hidden, tag: tag.hidden };
+    const raum = room, tisch = tischId(), text = $('.interior-sum').textContent;
+    const vorher = { a: akt, i: nr }, sorte = tischId() + styleId;
     ctrl = new AbortController();
     const kill = setTimeout(() => ctrl.abort(), 200000);
     cart.hidden = tag.hidden = true;
@@ -258,36 +392,85 @@ export function initInterior(cfg) {
     setBusy(true);
     let error = null;
     try {
-      const variant = (shown[styleId] || 0) % 5;
+      const variant = (shown[sorte] ?? serie.filter((a) => a.tisch === tischId() && a.stil === styleId && !a.raum).length) % 10;
       const r = await fetch('/api/interior', {
         method: 'POST', signal: ctrl.signal, headers: kopf({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: room ? room.url : undefined })
+        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: model, variant, room: raum ? raum.url : undefined })
       });
       const j = await r.json().catch(() => ({}));
       zeigeLimit(j);
-      if (!r.ok || !j.url) error = j.error || 'failed';
+      const neu = Array.isArray(j.urls) ? j.urls : j.url ? [j.url] : [];
+      if (!r.ok || !neu.length) error = j.error || 'failed';
       else {
-        const pre = new Image();
-        pre.src = j.url;
-        await pre.decode();
-        if (mine !== run) return;
-        img.src = j.url; img.alt = room ? 'KI-Visualisierung Ihres Tisches in Ihrem Raum' : 'KI-Visualisierung Ihres Tisches in einem Wohnraum';
-        if (room) stage.style.aspectRatio = String(pre.naturalWidth / pre.naturalHeight);
-        if (!room) shown[styleId] = variant + 1;
-        cart.hidden = tag.hidden = false;
-        tag.textContent = j.demo ? 'Beispielbild (Test)' : 'KI-Visualisierung';
-        go.textContent = 'Neues Bild erstellen';
-        message('KI-Visualisierung: Farbe, Maserung, Größe und Details können vom echten Tisch abweichen. Maßgeblich ist Ihre Konfiguration.');
+        const fertig = (await Promise.all(neu.map(async (u) => { const p = new Image(); p.src = u; try { await p.decode(); return [u, p]; } catch (e) { return null; } }))).filter(Boolean);
+        if (!fertig.length) throw new Error('Bild nicht lesbar');
+        const p = fertig[0][1];
+        // Auch wenn das Fenster inzwischen zu ist: Bilder behalten, sie zählen ja zum Limit.
+        const a = { urls: raum ? fertig.map((x) => klein(x[1])) : fertig.map((x) => x[0]), tisch, text, stil: styleId, demo: j.demo || undefined, raum: raum ? p.naturalWidth / p.naturalHeight : undefined };
+        if (!raum) shown[sorte] = variant + 1;
+        serie = [a, ...serie.filter((x) => x.urls[0] !== a.urls[0])].slice(0, 12);
+        merken();
+        if (mine !== run) { if (!pop.hidden) leiste(); return; }
+        setBusy(false);
+        zeige(a, 0);
+        go.textContent = 'Neue Bilder erstellen';
       }
     } catch (e) { error = 'failed'; }
     finally { clearTimeout(kill); if (mine === run) setBusy(false); }
     // Limit erreicht: letztes Bild stehen lassen, nur den Hinweis zeigen.
-    if (mine === run && error === 'limit') { cart.hidden = vorher.cart; tag.hidden = vorher.tag; message(limitText(), true); }
+    if (mine === run && error === 'limit') { if (vorher.a) zeige(vorher.a, vorher.i); message(limitText(), true); }
     else if (mine === run && error) { reset(); message(ERRORS[error] || 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true); }
   }
 
   // Kein Herunterladen: weder Knopf noch Rechtsklick, Ziehen oder langes Drücken.
-  ['contextmenu', 'dragstart'].forEach((ev) => stage.addEventListener(ev, (e) => e.preventDefault()));
+  ['contextmenu', 'dragstart'].forEach((ev) => [stage, lupe, $('.interior-serie')].forEach((el) => el.addEventListener(ev, (e) => e.preventDefault())));
+  stage.addEventListener('click', (e) => {
+    const n = e.target.closest('.interior-nav');
+    if (n) blaettern(n.classList.contains('l') ? -1 : 1); else if (akt) lupeAuf();
+  });
+  let wisch = null; // am Handy: seitlich wischen wechselt das Bild
+  stage.addEventListener('touchstart', (e) => { wisch = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  stage.addEventListener('touchend', (e) => {
+    if (!wisch) return;
+    const dx = e.changedTouches[0].clientX - wisch[0], dy = e.changedTouches[0].clientY - wisch[1];
+    wisch = null;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > 2 * Math.abs(dy) && akt) { e.preventDefault(); blaettern(dx > 0 ? -1 : 1); }
+  });
+  lupe.querySelector('.interior-x').addEventListener('click', lupeZu);
+  lupe.querySelector('.minus').addEventListener('click', () => zoom(z / 1.5));
+  lupe.querySelector('.plus').addEventListener('click', () => zoom(z * 1.5));
+  lupe.querySelector('.interior-nav.l').addEventListener('click', () => blaettern(-1));
+  lupe.querySelector('.interior-nav.r').addEventListener('click', () => blaettern(1));
+  lupe.addEventListener('wheel', (e) => { e.preventDefault(); zoom(z * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY); }, { passive: false });
+  lupe.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button,.interior-werk')) return;
+    lupe.setPointerCapture(e.pointerId);
+    finger.set(e.pointerId, [e.clientX, e.clientY]);
+    if (finger.size === 1) bewegt = 0;
+    griff = null;
+  });
+  lupe.addEventListener('pointermove', (e) => {
+    if (!finger.has(e.pointerId)) return;
+    const alt = finger.get(e.pointerId);
+    finger.set(e.pointerId, [e.clientX, e.clientY]);
+    const p = [...finger.values()];
+    if (p.length === 1) { bewegt += e.clientX - alt[0]; if (z > 1) { vx += e.clientX - alt[0]; vy += e.clientY - alt[1]; lage(); } return; }
+    const weit = Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), m = [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2];
+    if (griff) { vx += m[0] - griff.m[0]; vy += m[1] - griff.m[1]; zoom(z * weit / griff.weit, m[0], m[1]); }
+    griff = { weit, m }; bewegt = NaN;
+  });
+  const los = (e) => {
+    if (!finger.delete(e.pointerId)) return;
+    griff = null;
+    if (finger.size || e.type === 'pointercancel' || Number.isNaN(bewegt)) return;
+    if (z === 1 && Math.abs(bewegt) > 60) return blaettern(bewegt > 0 ? -1 : 1);
+    if (Math.abs(bewegt) > 8) return;
+    // Maus: ein Klick vergrößert oder verkleinert. Finger: Doppeltipp.
+    if (e.pointerType === 'mouse' || e.timeStamp - tipp < 350) { tipp = 0; zoom(z > 1 ? 1 : 2.2, e.clientX, e.clientY); } else tipp = e.timeStamp;
+  };
+  lupe.addEventListener('pointerup', los);
+  lupe.addEventListener('pointercancel', los);
+  window.addEventListener('resize', () => { if (!lupe.hidden) lage(); });
   btn.addEventListener('click', open);
   go.addEventListener('click', generate);
   up.addEventListener('click', () => file.click());
@@ -297,9 +480,11 @@ export function initInterior(cfg) {
   pop.addEventListener('click', (e) => { if (e.target === pop) close(); const s = e.target.closest('[data-style]'); if (s) pick(s.dataset.style); });
   document.addEventListener('keydown', (e) => {
     if (pop.hidden) return;
-    if (e.key === 'Escape') return close();
+    if (e.key === 'Escape') return lupe.hidden ? close() : lupeZu();
+    if (akt && !stage.classList.contains('busy') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { e.preventDefault(); return blaettern(e.key === 'ArrowLeft' ? -1 : 1); }
+    if (!lupe.hidden && (e.key === '+' || e.key === '-')) return zoom(e.key === '+' ? z * 1.5 : z / 1.5);
     if (e.key !== 'Tab') return;
-    const f = [...pop.querySelectorAll('button,a')].filter((x) => !x.disabled && x.offsetParent);
+    const f = [...(lupe.hidden ? pop : lupe).querySelectorAll('button,a')].filter((x) => !x.disabled && x.offsetParent);
     if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
     else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
   });
