@@ -1,7 +1,8 @@
 // ─── Interieur-Ansicht (Testversion, nur mit ?interieur=1 sichtbar) ─────────
 // Macht aus der gewählten Konfiguration ein realistisches Wohnraumfoto.
 // Der Prompt entsteht komplett hier auf dem Server aus festen Listen; aus dem
-// Browser kommen nur IDs und der 3D-Schnappschuss, nie freier Text.
+// Browser kommen nur IDs, der 3D-Schnappschuss und optional ein Foto des eigenen
+// Raums, nie freier Text. Raumfotos und ihre Ergebnisse werden nie gespeichert.
 //
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht für echte Bilder (ohne: nur Beispielbilder)
@@ -94,7 +95,7 @@ function parseConfig(b) {
     powder: LEGS[leg].wood ? null : powder };
 }
 
-function buildPrompt(c) {
+function buildPrompt(c, room) {
   const leg = LEGS[c.leg], round = c.shape === 'round';
   const position = {
     c: 'The base is exactly ONE single piece standing in the centre under the tabletop. Never split it into two bases and never add extra legs.',
@@ -108,12 +109,14 @@ function buildPrompt(c) {
     : leg.kind === 'p' ? 'Matching chairs stand only along the two long sides, none at the short ends.'
       : 'Matching chairs stand around the table.';
   return [
-    'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
+    room ? 'Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.'
+      : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
     '',
     'REFERENCE IMAGES',
     'Image 1: 3D preview of the exact table. Use it for the tabletop outline, the proportions and the position of the base.',
     'Image 2: several views of the real base. Use it as the only source for the design of the base. If images 1 and 2 differ in the details of the base, image 2 wins.',
     'Image 3: colour sample of the oiled oak surface.',
+    ...(room ? ['Image 4: the customer\'s room. This is the photo to edit.'] : []),
     '',
     'TABLETOP',
     `Shape: ${SHAPES[c.shape]}.`,
@@ -126,10 +129,18 @@ function buildPrompt(c) {
     colour,
     '',
     'SCENE',
-    `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, three-quarter view. The whole table is in the frame.`,
-    `${chairs} The chairs leave the base clearly visible.`,
+    ...(room ? [
+      'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, furniture, decoration and light. Do not redecorate, tidy up or enlarge the room.',
+      'If the room already has a dining table, replace that table with the new one and keep its chairs. Otherwise put the table on the free floor where a dining table makes sense and add no chairs.',
+      'Take only the design of the table from images 1 and 2, not their viewing angle: turn the table so that its perspective matches the room.',
+      'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
+      'The whole table is visible and its base is not hidden.'
+    ] : [
+      `Setting: ${STYLES[c.style]}. Landscape photo from slightly above seated eye level, three-quarter view. The whole table is in the frame.`,
+      `${chairs} The chairs leave the base clearly visible.`
+    ]),
     'The tabletop is completely empty: nothing lies or stands on it.',
-    'No people, no text, no logo, no watermark, no collage.'
+    room ? 'Add no people, no text, no logo, no watermark. No collage, no before/after view.' : 'No people, no text, no logo, no watermark, no collage.'
   ].join('\n');
 }
 
@@ -144,13 +155,13 @@ function findImage(node) {
   return hit;
 }
 
-async function callModel(c, snapshot) {
+async function callModel(c, snapshot, room) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
   const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
   const body = JSON.stringify({
     model: MODEL,
-    input: [{ type: 'text', text: buildPrompt(c) }, img(snapshot), img(legImg), img(colImg)],
-    response_format: { type: 'image', aspect_ratio: '16:9', image_size: '1K' }
+    input: [{ type: 'text', text: buildPrompt(c, !!room) }, img(snapshot), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
+    response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
   let last = 'unbekannt';
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -174,11 +185,43 @@ async function callModel(c, snapshot) {
   throw new Error(last);
 }
 
+// Größe aus dem JPEG-Header → nächstes Seitenverhältnis, das die API kennt.
+const RATIOS = ['16:9', '3:2', '4:3', '1:1', '3:4', '2:3', '9:16'];
+function parseRoom(v) {
+  const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(v);
+  const buf = m && Buffer.from(m[1], 'base64');
+  if (!buf || buf.length < 5000 || buf.length > 3 * 1024 * 1024 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  for (let i = 2; i + 9 < buf.length && buf[i] === 0xff;) {
+    const t = buf[i + 1];
+    if (t >= 0xc0 && t <= 0xcf && t !== 0xc4 && t !== 0xc8 && t !== 0xcc) {
+      const h = buf.readUInt16BE(i + 5), w = buf.readUInt16BE(i + 7);
+      if (w < 300 || h < 300 || w > 4096 || h > 4096) return null;
+      const off = (r) => { const [a, b] = r.split(':'); return Math.abs(Math.log((w / h) / (a / b))); };
+      return { buf, ratio: RATIOS.reduce((x, y) => (off(y) < off(x) ? y : x)) };
+    }
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return null;
+}
+
 const day = () => new Date().toISOString().slice(0, 10);
 let usage = { day: day(), total: 0, ip: new Map() };
 const inflight = new Map();
 
 function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image/webp' : 'image/jpeg'; }
+
+// Railway hängt die echte Besucher-IP hinten an x-forwarded-for an.
+const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
+function take(ip) {
+  if (usage.day !== day()) usage = { day: day(), total: 0, ip: new Map() };
+  if ((usage.ip.get(ip) || 0) >= IP_LIMIT) return 'ip_limit';
+  if (usage.total >= DAILY_LIMIT) return 'daily_limit';
+  usage.total++;
+  usage.ip.set(ip, (usage.ip.get(ip) || 0) + 1);
+  return null;
+}
+// Fehlversuch zählt nicht für den Besucher.
+const giveBack = (ip) => usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1));
 
 module.exports = function mountInterior(app) {
   const live = () => !!process.env.GEMINI_API_KEY;
@@ -202,12 +245,17 @@ module.exports = function mountInterior(app) {
     } catch { res.status(404).end(); }
   });
 
-  app.post('/api/interior', express.json({ limit: '3mb' }), async (req, res) => {
+  app.post('/api/interior', express.json({ limit: '6mb' }), async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     const c = parseConfig(req.body && req.body.config);
     if (!c) return res.status(400).json({ error: 'unsupported' });
 
+    const hasRoom = typeof req.body.room === 'string' && req.body.room.length > 0;
+    const room = hasRoom ? parseRoom(req.body.room) : null;
+    if (hasRoom && !room) return res.status(400).json({ error: 'room' });
+
     if (!live()) {
+      if (room) return res.status(503).json({ error: 'no_key' });
       const d = BEISPIELE.find((x) => x.shape === c.shape && x.leg === c.leg && x.color === c.color);
       if (d) return res.json({ url: `/api/interior/image/demo-${d.file}`, demo: true });
       return res.status(503).json({ error: 'no_key' });
@@ -216,6 +264,21 @@ module.exports = function mountInterior(app) {
     const m = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String((req.body && req.body.snapshot) || ''));
     const snapshot = m ? Buffer.from(m[1], 'base64') : null;
     if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
+
+    // Eigener Raum: Ergebnis geht direkt zurück, ohne Datei, Cache oder öffentliche URL.
+    if (room) {
+      const who = ipOf(req), full = take(who), t0 = Date.now();
+      if (full) return res.status(429).json({ error: full });
+      try {
+        const buf = await callModel(c, snapshot, room);
+        console.log(`[interior] ok ${Date.now() - t0} ms, eigener Raum ${room.ratio}, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
+        return res.json({ url: `data:${mimeOf(buf)};base64,${buf.toString('base64')}` });
+      } catch (e) {
+        console.error('[interior] Fehler (eigener Raum):', e.message);
+        giveBack(who);
+        return res.status(502).json({ error: 'failed' });
+      }
+    }
 
     // "variant" 0-2: "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
     const variant = Math.min(2, Math.max(0, num(req.body.variant, 0)));
@@ -226,13 +289,9 @@ module.exports = function mountInterior(app) {
 
     let job = inflight.get(id), ip = null;
     if (!job) {
-      if (usage.day !== day()) usage = { day: day(), total: 0, ip: new Map() };
-      // Railway hängt die echte Besucher-IP hinten an x-forwarded-for an.
-      ip = String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
-      if ((usage.ip.get(ip) || 0) >= IP_LIMIT) return res.status(429).json({ error: 'ip_limit' });
-      if (usage.total >= DAILY_LIMIT) return res.status(429).json({ error: 'daily_limit' });
-      usage.total++;
-      usage.ip.set(ip, (usage.ip.get(ip) || 0) + 1);
+      ip = ipOf(req);
+      const full = take(ip);
+      if (full) return res.status(429).json({ error: full });
       const t0 = Date.now();
       job = (async () => {
         const buf = await callModel(c, snapshot);
@@ -245,11 +304,11 @@ module.exports = function mountInterior(app) {
     try { await job; return res.json({ url }); }
     catch (e) {
       console.error('[interior] Fehler:', e.message);
-      if (ip) usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1)); // Fehlversuch zählt nicht für den Besucher
+      if (ip) giveBack(ip);
       return res.status(502).json({ error: 'failed' });
     }
   });
 
   app.use('/api/interior', (err, req, res, next) => res.status(err.status || 500).json({ error: 'bad_request' }));
 };
-module.exports._test = { parseConfig, buildPrompt, findImage, LEGS, COLORS };
+module.exports._test = { parseConfig, buildPrompt, findImage, parseRoom, LEGS, COLORS };

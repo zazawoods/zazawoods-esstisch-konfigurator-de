@@ -6,6 +6,7 @@ const ERRORS = {
   no_key: 'Testversion: Für diese Kombination gibt es noch kein Beispielbild. Echte Bilder folgen, sobald der API-Schlüssel hinterlegt ist.',
   ip_limit: 'Sie haben das Tageslimit für Interieur-Bilder erreicht. Morgen geht es weiter.',
   daily_limit: 'Heute wurden bereits sehr viele Bilder erstellt. Bitte versuchen Sie es morgen wieder.',
+  room: 'Dieses Foto konnte nicht verwendet werden. Bitte wählen Sie ein anderes Foto (JPG oder PNG).',
   unsupported: 'Für diese Kombination ist die Interieur-Ansicht noch nicht verfügbar.'
 };
 const WAIT = ['Ihr Tisch wird vorbereitet…', 'Der Raum wird eingerichtet…', 'Licht und Schatten werden gesetzt…', 'Gleich ist Ihr Bild fertig…'];
@@ -19,7 +20,7 @@ const CSS = `
 .interior-box h3{margin:0 44px 4px 0;font-size:18px;font-weight:600}
 .interior-sum{margin:0 0 14px;font-size:13px;line-height:1.45;color:#666}
 .interior-x{position:absolute;top:10px;right:10px;width:40px;height:40px;border:0;background:none;font-size:26px;line-height:1;color:#666;cursor:pointer}
-.interior-stage{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#f0eeea}
+.interior-stage{position:relative;aspect-ratio:16/9;max-height:52vh;max-width:100%;margin:0 auto;border-radius:10px;overflow:hidden;background:#f0eeea}
 .interior-stage img{width:100%;height:100%;object-fit:cover;display:block}
 .interior-stage.busy img{filter:blur(5px) brightness(.9)}
 .interior-wait{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#222;font-size:15px;font-weight:500;text-align:center}
@@ -35,6 +36,10 @@ const CSS = `
 .interior-row .main{background:#c4955a;border-color:#c4955a;color:#fff;flex:1 1 220px}
 .interior-row button:disabled{opacity:.5;cursor:default}
 .interior-row [hidden],.interior-tag[hidden]{display:none}
+
+.interior-stage.room img{object-fit:contain}
+.interior-or{margin:14px 0 8px;font-size:13px;color:#666}
+.interior-box [hidden]{display:none!important}
 @media(max-width:900px){.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
 @media(prefers-reduced-motion:reduce){.interior-wait .mini-spinner{animation-duration:3s}}`;
 
@@ -66,6 +71,8 @@ export function initInterior(cfg) {
       <p class="interior-sum"></p>
       <div class="interior-stage"><img alt=""><div class="interior-wait"><div class="mini-spinner"></div><span role="status"></span></div><span class="interior-tag" hidden></span></div>
       <p class="interior-note" aria-live="polite"></p>
+      <div class="interior-row"><button type="button" class="interior-up"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin-right:8px"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v4h16v-4"/></svg><span>Foto vom eigenen Raum hochladen</span></button><button type="button" class="interior-del" hidden>Foto entfernen</button><input type="file" class="interior-file" accept="image/*" aria-label="Foto vom eigenen Raum" hidden></div>
+      <p class="interior-or">oder Wohnstil wählen:</p>
       <div class="interior-row interior-styles" role="group" aria-label="Wohnstil">${STYLES.map(([id, n]) => `<button type="button" data-style="${id}">${n}</button>`).join('')}</div>
       <div class="interior-row"><button type="button" class="main interior-go">Bild erstellen</button><a class="interior-save" download="zazawoods-interieur.jpg" hidden>Bild speichern</a><button type="button" class="interior-cart" hidden>In den Warenkorb</button></div>
     </div>`;
@@ -74,6 +81,8 @@ export function initInterior(cfg) {
   const $ = (s) => pop.querySelector(s);
   const stage = $('.interior-stage'), img = $('.interior-stage img'), note = $('.interior-note'), go = $('.interior-go');
   const save = $('.interior-save'), cart = $('.interior-cart'), tag = $('.interior-tag'), wait = $('.interior-wait span');
+  const up = $('.interior-up'), del = $('.interior-del'), file = $('.interior-file');
+  let room = null; // { url, ratio } – Foto bleibt nur in dieser geöffneten Seite
   let current = 'modern', snap = null, config = null, run = 0, ctrl = null, timer = null;
   const shown = {}; // Stil → nächste Bildvariante
 
@@ -117,7 +126,7 @@ export function initInterior(cfg) {
   function setBusy(on) {
     stage.classList.toggle('busy', on);
     go.disabled = on;
-    pop.querySelectorAll('[data-style]').forEach((b) => { b.disabled = on; });
+    pop.querySelectorAll('[data-style],.interior-up,.interior-del').forEach((b) => { b.disabled = on; });
     clearInterval(timer);
     if (on) { let i = 0; wait.textContent = WAIT[0]; timer = setInterval(() => { i = Math.min(i + 1, WAIT.length - 1); wait.textContent = WAIT[i]; }, 6000); }
   }
@@ -127,10 +136,41 @@ export function initInterior(cfg) {
   }
   function message(text, isError) { note.textContent = text; note.classList.toggle('err', !!isError); }
   function reset() {
-    img.src = snap; img.alt = 'Ihr Tisch in der 3D-Vorschau';
+    img.src = room ? room.url : snap;
+    img.alt = room ? 'Foto Ihres Raums' : 'Ihr Tisch in der 3D-Vorschau';
+    stage.classList.toggle('room', !!room);
+    stage.style.aspectRatio = room ? String(room.ratio) : '';
     save.hidden = cart.hidden = tag.hidden = true;
-    go.textContent = 'Bild erstellen';
-    message('Wählen Sie einen Wohnstil. Das Erstellen kann bis zu einer Minute dauern.');
+    // Eigenes Foto und Wohnstil schließen sich aus.
+    $('.interior-styles').hidden = $('.interior-or').hidden = !!room;
+    del.hidden = !room;
+    up.querySelector('span').textContent = room ? 'Anderes Foto wählen' : 'Foto vom eigenen Raum hochladen';
+    go.textContent = room ? 'Tisch in meinen Raum stellen' : 'Bild erstellen';
+    message(room
+      ? 'Ihr Foto wird zum Erstellen des Bildes an Google übermittelt und von uns nicht gespeichert. Bitte keine Fotos mit Personen verwenden.'
+      : 'Wählen Sie einen Wohnstil oder laden Sie ein Foto Ihres Raums hoch. Das Erstellen kann bis zu einer Minute dauern.');
+  }
+
+  // Verkleinern und neu speichern: schneller Upload, Drehung stimmt, und
+  // Zusatzdaten wie der Aufnahmeort werden dabei entfernt.
+  async function loadRoom(f) {
+    const src = URL.createObjectURL(f);
+    try {
+      const pic = new Image();
+      pic.src = src;
+      await pic.decode();
+      const w = pic.naturalWidth, h = pic.naturalHeight;
+      if (Math.min(w, h) < 300) throw new Error('zu klein');
+      const k = Math.min(1, 1536 / Math.max(w, h));
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      const x = c.getContext('2d');
+      x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+      x.drawImage(pic, 0, 0, c.width, c.height);
+      room = { url: c.toDataURL('image/jpeg', 0.88), ratio: c.width / c.height };
+      reset();
+    } catch (e) { reset(); message(ERRORS.room, true); }
+    finally { URL.revokeObjectURL(src); }
   }
 
   async function open() {
@@ -164,7 +204,7 @@ export function initInterior(cfg) {
       const variant = (shown[styleId] || 0) % 3;
       const r = await fetch('/api/interior', {
         method: 'POST', signal: ctrl.signal, headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: snap, variant })
+        body: JSON.stringify({ config: { ...config, style: styleId }, snapshot: snap, variant, room: room ? room.url : undefined })
       });
       const j = await r.json().catch(() => ({}));
       if (!r.ok || !j.url) error = j.error || 'failed';
@@ -173,8 +213,9 @@ export function initInterior(cfg) {
         pre.src = j.url;
         await pre.decode();
         if (mine !== run) return;
-        img.src = j.url; img.alt = 'KI-Visualisierung Ihres Tisches in einem Wohnraum';
-        shown[styleId] = variant + 1;
+        img.src = j.url; img.alt = room ? 'KI-Visualisierung Ihres Tisches in Ihrem Raum' : 'KI-Visualisierung Ihres Tisches in einem Wohnraum';
+        if (room) stage.style.aspectRatio = String(pre.naturalWidth / pre.naturalHeight);
+        if (!room) shown[styleId] = variant + 1;
         save.href = j.url;
         save.hidden = cart.hidden = tag.hidden = false;
         tag.textContent = j.demo ? 'Beispielbild (Test)' : 'KI-Visualisierung';
@@ -188,6 +229,9 @@ export function initInterior(cfg) {
 
   btn.addEventListener('click', open);
   go.addEventListener('click', generate);
+  up.addEventListener('click', () => file.click());
+  file.addEventListener('change', () => { const f = file.files[0]; file.value = ''; if (f) loadRoom(f); });
+  del.addEventListener('click', () => { room = null; reset(); up.focus(); });
   $('.interior-x').addEventListener('click', close);
   pop.addEventListener('click', (e) => { if (e.target === pop) close(); const s = e.target.closest('[data-style]'); if (s) pick(s.dataset.style); });
   document.addEventListener('keydown', (e) => {
