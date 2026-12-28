@@ -337,6 +337,7 @@ const RAL_TEST = (() => { try { return new URLSearchParams(location.search).get(
 // Interieur-Ansicht (KI-Bild): Button erscheint, sobald der Server einen API-Schlüssel hat.
 // ?interieur=1 zeigt ihn immer (Test), ?interieur=0 blendet ihn aus.
 const INTERIOR_TEST = (() => { try { return new URLSearchParams(location.search).get('interieur') === '1'; } catch (e) { return false; } })();
+const INTERIOR_OFF = (() => { try { return new URLSearchParams(location.search).get('interieur') === '0'; } catch (e) { return false; } })();
 const powderList = () => (RAL_TEST ? RAL_POWDER_COLORS : POWDER_COAT_COLORS);
 const ZW_INFO_TEXTS = {
   legs: ['Weitere Farben und Modelle', 'Gerne beschichten wir das Metallgestell auch in einer anderen RAL-Farbe (Aufpreis 145 €). Auch weitere Modelle sind auf Anfrage möglich, wenn Sie eine besondere Vorstellung haben. Sprechen Sie uns einfach an.'],
@@ -6984,7 +6985,7 @@ document.addEventListener('DOMContentLoaded', () => {
   window._configurator = new TableConfigurator();
   (async () => {
     try {
-      if (new URLSearchParams(location.search).get('interieur') === '0') return;
+      if (INTERIOR_OFF) return;
       const live = INTERIOR_TEST || (await (await fetch('/api/interior/status')).json()).live;
       if (live) (await import('./interior.js')).initInterior(window._configurator);
     } catch (e) { console.warn('[interior]', e); }
