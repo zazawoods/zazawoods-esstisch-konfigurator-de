@@ -196,8 +196,8 @@ export const POWDER_COAT_COLORS = [
 
 // Testversion (nur mit ?ral=1, Eigentümer 2026-12-24): 8 gängige RAL-Farben für Metallgestelle.
 // Noch nicht live: ohne ?ral=1 bleibt alles wie bisher (schwarz, Abschnitt ausgeblendet).
-// Aufpreis (Eigentümer 2026-12-24): Schwarz kostenlos, jede andere RAL-Farbe +145 €.
-export const RAL_SURCHARGE_CENTS = 14500;
+// Aufpreis (Eigentümer 2026-12-24): Schwarz kostenlos, jede andere RAL-Farbe +125 € (geändert 2026-12-28, vorher 145 €).
+export const RAL_SURCHARGE_CENTS = 12500;
 export const RAL_POWDER_COLORS = [
   { id: 'ral9005', name: 'Schwarz (RAL 9005)',      swatch: '#0e0e10' },
   { id: 'ral7016', name: 'Anthrazit (RAL 7016)',    swatch: '#383e42' },
