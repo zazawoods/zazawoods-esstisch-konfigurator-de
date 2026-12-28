@@ -148,7 +148,7 @@ function buildPrompt(c, room, nr = 0) {
     : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.`;
   const ton = TON[c.color] ? TON[c.color][0] : '', name = COLORS[c.color].name, schwarz = SCHWARZ.includes(c.color);
   return [
-    room ? 'Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.'
+    room ? `Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.${nr % 2 ? ' Replace the old chairs by new light beige upholstered chairs.' : ''}`
       : 'Create ONE photorealistic interior photo of the dining table described below in a real, lived-in home.',
     schwarz ? `THE TABLE IS BLACK. The whole tabletop${leg.wood ? ' and the wooden base are' : ' is'} ${ton}. A brown, grey-brown or natural wood tabletop is wrong.`
       : `The customer chose the wood colour "${name}": ${ton}.`,
@@ -175,9 +175,13 @@ function buildPrompt(c, room, nr = 0) {
     '',
     'SCENE',
     ...(room ? [
-      'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, furniture, decoration and light. Do not redecorate, tidy up or enlarge the room.',
-      'If the room already has a dining table, replace that table with the new one and keep its chairs. Otherwise put the table on the free floor where a dining table makes sense and add no chairs.',
-      ...(nr % 2 ? [`SECOND PROPOSAL, exception to the rules above: it must differ clearly from the first one. ${chairs} They are new light beige upholstered chairs with slim black legs. If chairs already stand at the old table, remove them completely and show only the new ones. If the room has no table yet, turn the new table by about 90 degrees compared to the obvious position, if there is enough space.`] : []),
+      ...(nr % 2 ? [
+        'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, decoration and light. Do not redecorate, tidy up or enlarge the room.',
+        `REMOVE the old dining table AND ALL old dining chairs from the photo. Put the new table there and furnish it with NEW chairs: ${chairs} All new chairs are light beige upholstered chairs with slim black legs. None of the old chairs may be left. If the room has no dining table yet, put the table on the free floor where a dining table makes sense.`
+      ] : [
+        'Keep the room of image 4 exactly as it is: same camera position, framing, walls, windows, doors, floor, furniture, decoration and light. Do not redecorate, tidy up or enlarge the room.',
+        'If the room already has a dining table, replace that table with the new one and keep its chairs. Otherwise put the table on the free floor where a dining table makes sense and add no chairs.',
+      ]),
       'Take only the design of the table from images 1 and 2, not their viewing angle: turn the table so that its perspective matches the room.',
       'Use doors, windows and furniture to judge the scale, so that the table has its true size. Add natural contact shadows and reflections that match the light in the room.',
       'The whole table is visible and its base is not hidden.'
