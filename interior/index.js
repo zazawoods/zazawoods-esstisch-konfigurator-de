@@ -7,8 +7,9 @@
 // Railway-Variablen:
 //   GEMINI_API_KEY        Pflicht für echte Bilder (ohne: nur Beispielbilder)
 //   INTERIOR_MODEL        Standard gemini-nano-banana-2.1
-//   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 100)
-//   INTERIOR_IP_LIMIT     Bilder pro Besucher und Tag (Standard 10)
+//   INTERIOR_DAILY_LIMIT  Bilder pro Tag insgesamt (Standard 0 = kein Limit)
+//   INTERIOR_IP_LIMIT     Bilder pro Besucher und Tag (Standard 0 = kein Limit)
+// Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
 const express = require('express');
 const { createHash } = require('crypto');
 const { existsSync, readFileSync } = require('fs');
@@ -20,8 +21,9 @@ const CACHE_DIR = '/tmp/interior';
 const API_URL = process.env.INTERIOR_API_URL || 'https://generativelanguage.googleapis.com/v1beta/interactions';
 const MODEL = process.env.INTERIOR_MODEL || 'gemini-nano-banana-2.1';
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
-const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 100);
-const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 10);
+const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 0);
+const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 0);
+const MAX_PARALLEL = 3;
 const PROMPT_VERSION = 3; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
@@ -207,6 +209,7 @@ function parseRoom(v) {
 const day = () => new Date().toISOString().slice(0, 10);
 let usage = { day: day(), total: 0, ip: new Map() };
 const inflight = new Map();
+const running = new Map(); // Besucher → gerade laufende Bilder
 
 function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image/webp' : 'image/jpeg'; }
 
@@ -214,12 +217,15 @@ function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image
 const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
 function take(ip) {
   if (usage.day !== day()) usage = { day: day(), total: 0, ip: new Map() };
-  if ((usage.ip.get(ip) || 0) >= IP_LIMIT) return 'ip_limit';
-  if (usage.total >= DAILY_LIMIT) return 'daily_limit';
+  if ((running.get(ip) || 0) >= MAX_PARALLEL) return 'busy';
+  if (IP_LIMIT > 0 && (usage.ip.get(ip) || 0) >= IP_LIMIT) return 'ip_limit';
+  if (DAILY_LIMIT > 0 && usage.total >= DAILY_LIMIT) return 'daily_limit';
   usage.total++;
+  running.set(ip, (running.get(ip) || 0) + 1);
   usage.ip.set(ip, (usage.ip.get(ip) || 0) + 1);
   return null;
 }
+const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.set(ip, n); else running.delete(ip); };
 // Fehlversuch zählt nicht für den Besucher.
 const giveBack = (ip) => usage.ip.set(ip, Math.max(0, (usage.ip.get(ip) || 1) - 1));
 
@@ -277,7 +283,7 @@ module.exports = function mountInterior(app) {
         console.error('[interior] Fehler (eigener Raum):', e.message);
         giveBack(who);
         return res.status(502).json({ error: 'failed' });
-      }
+      } finally { done(who); }
     }
 
     // "variant" 0-2: "Neues Bild" liefert ein anderes Ergebnis, bleibt aber cachebar.
@@ -287,7 +293,7 @@ module.exports = function mountInterior(app) {
     const url = `/api/interior/image/${id}.jpg`;
     if (existsSync(file)) return res.json({ url, cached: true });
 
-    let job = inflight.get(id), ip = null;
+    let job = inflight.get(id), ip = null; // ip nur gesetzt, wenn dieser Aufruf den Auftrag startet
     if (!job) {
       ip = ipOf(req);
       const full = take(ip);
@@ -298,7 +304,7 @@ module.exports = function mountInterior(app) {
         await mkdir(CACHE_DIR, { recursive: true });
         await writeFile(file, buf);
         console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
-      })().finally(() => inflight.delete(id));
+      })().finally(() => { inflight.delete(id); done(ip); });
       inflight.set(id, job);
     }
     try { await job; return res.json({ url }); }

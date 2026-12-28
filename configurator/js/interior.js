@@ -4,6 +4,7 @@ import * as THREE from 'three';
 const STYLES = [['skandi', 'Skandinavisch'], ['modern', 'Modern'], ['loft', 'Industrial Loft'], ['landhaus', 'Landhaus']];
 const ERRORS = {
   no_key: 'Testversion: Für diese Kombination gibt es noch kein Beispielbild. Echte Bilder folgen, sobald der API-Schlüssel hinterlegt ist.',
+  busy: 'Es werden gerade schon mehrere Bilder für Sie erstellt. Bitte warten Sie einen Moment.',
   ip_limit: 'Sie haben das Tageslimit für Interieur-Bilder erreicht. Morgen geht es weiter.',
   daily_limit: 'Heute wurden bereits sehr viele Bilder erstellt. Bitte versuchen Sie es morgen wieder.',
   room: 'Dieses Foto konnte nicht verwendet werden. Bitte wählen Sie ein anderes Foto (JPG oder PNG).',
