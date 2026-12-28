@@ -172,12 +172,14 @@ async function callModel(c, snapshot, room) {
   });
   let last = 'unbekannt';
   for (let attempt = 1; attempt <= 2; attempt++) {
+    const t1 = Date.now();
     try {
       const r = await fetch(API_URL, {
         method: 'POST', body, signal: AbortSignal.timeout(90000),
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY }
       });
       const text = await r.text();
+      console.log(`[interior] API ${Date.now() - t1} ms, ${THINKING}, Versuch ${attempt}, HTTP ${r.status}`);
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
         if (hit) return Buffer.from(hit.data, 'base64');
@@ -239,7 +241,7 @@ module.exports = function mountInterior(app) {
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live(), model: MODEL, ...limit.state(limit.keys(req, ipOf(req))) });
+    res.json({ live: live(), model: MODEL, denken: THINKING, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {
