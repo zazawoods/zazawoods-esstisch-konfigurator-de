@@ -207,6 +207,9 @@ function findImage(node) {
   return hit;
 }
 
+// Google-Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
+let pauseBis = 0;
+
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
   const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
@@ -232,6 +235,7 @@ async function callModel(c, snapshot, room, nr) {
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
+        if (r.status === 429 && /spend/i.test(text)) { pauseBis = Date.now() + 600000; break; }
         if (r.status < 500 && r.status !== 429) break; // falscher Key/Anfrage: kein zweiter Versuch
       }
     } catch (e) { last = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
@@ -297,7 +301,7 @@ module.exports = function mountInterior(app) {
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live(), model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
+    res.json({ live: live() && Date.now() > pauseBis, model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {
