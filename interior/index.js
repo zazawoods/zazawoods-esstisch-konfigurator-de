@@ -10,7 +10,7 @@
 //   INTERIOR_MODEL        Standard gemini-nano-banana-3
 //   INTERIOR_DAILY_LIMIT  Erstellungen pro Tag insgesamt, schützt das Guthaben (Standard 80, 0 = kein Limit)
 //   INTERIOR_THINKING     minimal | medium | high (Standard minimal: deutlich schneller)
-//   Limit pro Gerät und Anschluss: siehe limit.js. Jede Anfrage liefert BILDER = 2 Bilder.
+//   Limit pro Gerät und Anschluss: siehe limit.js. Jede Anfrage liefert 1 Bild.
 // Schutz vor Bots: höchstens MAX_PARALLEL Bilder gleichzeitig pro Besucher.
 const express = require('express');
 const { createHash } = require('crypto');
@@ -22,7 +22,7 @@ const limit = require('./limit');
 const gesund = require('./gesund');
 const { mitAesten } = require('./aeste');
 const BEINE = require('./beine');
-const { stempeln } = require('./wasserzeichen');
+const { stempeln, bereit: stempelBereit } = require('./wasserzeichen');
 
 const ROOT = path.join(__dirname, '..');
 const CACHE_DIR = '/tmp/interior';
@@ -32,8 +32,8 @@ const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THINKING) ? process.env.INTERIOR_THINKING : 'minimal';
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
-const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 18; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const BILDER = 1; // Bilder pro Anfrage
+const PROMPT_VERSION = 19; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -227,7 +227,7 @@ async function callModel(c, snapshot, room, nr) {
     generation_config: { thinking_level: THINKING },
     response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
-  let last = 'unbekannt', code = 0;
+  let last = 'unbekannt', code = 0, bild = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const t1 = Date.now();
     try {
@@ -240,7 +240,7 @@ async function callModel(c, snapshot, room, nr) {
       if (r.ok) try { const u = JSON.parse(text).usage; gesund.buche(u); verbrauch.push(u); if (verbrauch.length > 50) verbrauch.shift(); console.log('[interior] Verbrauch', JSON.stringify(u)); } catch { /* nur Protokoll */ }
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
-        if (hit) { gesund.gut(); return await stempeln(Buffer.from(hit.data, 'base64')); }
+        if (hit) { bild = Buffer.from(hit.data, 'base64'); break; }
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
@@ -250,7 +250,10 @@ async function callModel(c, snapshot, room, nr) {
     } catch (e) { last = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
     if (attempt === 1) await new Promise((r) => setTimeout(r, 1500));
   }
-  gesund.schlecht(code, last, !!room);
+  if (bild) try { // Kein Bild ohne Logo: misslingt der Stempel, bekommt der Kunde einen Fehler statt eines Bildes ohne Logo
+    const fertig = await stempeln(bild); gesund.gut(); return fertig;
+  } catch (e) { last = `Logo: ${e.message}`; }
+  gesund.schlecht(code, last, !!room && !bild);
   throw new Error(last);
 }
 
@@ -294,15 +297,6 @@ function take(ip) {
 const done = (ip) => { const n = (running.get(ip) || 1) - 1; if (n > 0) running.set(ip, n); else running.delete(ip); };
 
 // Angaben zum Bild für die Galerie, nichts über den Besucher. Die Galerie übersetzt die IDs.
-// Die gewünschten Bilder gleichzeitig. Misslingt nur eines, bekommt der Kunde das andere.
-async function beide(f, welche) {
-  const erg = await Promise.allSettled(welche.map(async (i) => f(i)));
-  const gut = erg.filter((x) => x.status === 'fulfilled').map((x) => x.value);
-  if (!gut.length) throw erg[0].reason;
-  if (gut.length < welche.length) console.warn('[interior] nur ein Bild:', erg.find((x) => x.status === 'rejected').reason.message);
-  return gut;
-}
-
 const infoOf = (c) => ({ form: c.shape, laenge: c.length, breite: c.shape === 'round' ? null : c.width, farbe: COLORS[c.color].name, kante: c.edge, gestell: LEGS[c.leg].name, stil: c.style });
 
 module.exports = function mountInterior(app) {
@@ -311,7 +305,7 @@ module.exports = function mountInterior(app) {
   const live = () => !!process.env.GEMINI_API_KEY;
 
   // Warum ist der Knopf weg? null = er ist da.
-  const warum = (shop) => !AN[shop] ? 'aus' : !live() ? 'schluessel' : gesund.stand().grund || (tagVoll() ? 'tageslimit' : null);
+  const warum = (shop) => !AN[shop] ? 'aus' : !live() ? 'schluessel' : !stempelBereit ? 'server' : gesund.stand().grund || (tagVoll() ? 'tageslimit' : null);
   app.get('/api/interior/zustand', (req, res) => { // für den Production Tracker, keine Kundendaten
     res.setHeader('Cache-Control', 'no-store');
     const g = gesund.stand(), z = (s) => ({ an: !warum(s), grund: warum(s) });
@@ -358,21 +352,17 @@ module.exports = function mountInterior(app) {
     if (!snapshot || snapshot.length < 2000 || snapshot[0] !== 0xff) return res.status(400).json({ error: 'snapshot' });
 
     // Tageslimit: hier reservieren, bei jeder erfolglosen Antwort zurückgeben.
-    // Spart Geld: Das Fenster holt erst Bild 0. Bild 1 (zweite Ansicht) entsteht nur, wenn der Kunde es
-    // öffnet, und zählt nicht extra. Ohne "bild" kommen beide auf einmal.
-    const welche = req.body.bild === 0 ? [0] : req.body.bild === 1 ? [1] : [0, 1];
-    const key = limit.keys(req, ipOf(req)), gratis = req.body.bild === 1 && limit.zweites(key);
-    const voll = gratis ? null : limit.reserve(key);
+    const key = limit.keys(req, ipOf(req)), voll = limit.reserve(key);
     if (voll) return res.status(429).json(voll);
     const json = res.json.bind(res);
-    res.json = (o) => { if (res.statusCode !== 200) (gratis ? limit.zweitesZurueck : limit.release)(key); return json(res.statusCode === 200 ? { ...o, ...limit.state(key) } : o); };
+    res.json = (o) => { if (res.statusCode !== 200) limit.release(key); return json(res.statusCode === 200 ? { ...o, ...limit.state(key) } : o); };
 
     // Eigener Raum: Ergebnis geht direkt zurück, ohne öffentliche URL. Solche Bilder werden nie gespeichert (so steht es auch in der Datenschutzerklärung).
     if (room) {
       const who = ipOf(req), full = take(who), t0 = Date.now();
       if (full) return res.status(429).json({ error: full });
       try {
-        const bufs = await beide((i) => callModel(c, snapshot, room, i), welche);
+        const bufs = [await callModel(c, snapshot, room, 0)];
         console.log(`[interior] ok ${Date.now() - t0} ms, eigener Raum ${room.ratio}, ${bufs.length} Bilder, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
         const urls = bufs.map((b) => `data:${mimeOf(b)};base64,${b.toString('base64')}`);
         return res.json({ url: urls[0], urls });
@@ -382,37 +372,32 @@ module.exports = function mountInterior(app) {
       } finally { done(who); }
     }
 
-    // "variant" zählt die Anfragen zum selben Tisch und Stil. Jede hat BILDER eigene Bilder, die cachebar bleiben.
+    // "variant" zählt die Anfragen zum selben Tisch und Stil. Jede hat ihr eigenes Bild, das cachebar bleibt.
     const runde = Math.min(9, Math.max(0, num(req.body.variant, 0)));
-    const ids = welche.map((i) => createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, runde * BILDER + i, c])).digest('hex').slice(0, 32));
-    const url = (id) => `/api/interior/image/${id}.jpg`;
-    const fertig = (id) => existsSync(path.join(CACHE_DIR, `${id}.img`)) || archiv.lookup(id);
-    if (ids.every(fertig)) return res.json({ url: url(ids[0]), urls: ids.map(url), cached: true });
+    const id = createHash('sha256').update(JSON.stringify([PROMPT_VERSION, MODEL, THINKING, runde, c])).digest('hex').slice(0, 32);
+    const url = `/api/interior/image/${id}.jpg`;
+    if (existsSync(path.join(CACHE_DIR, `${id}.img`)) || archiv.lookup(id)) return res.json({ url, urls: [url], cached: true });
 
-    let who = null; // nur gesetzt, wenn dieser Aufruf selbst Bilder erstellt
-    if (ids.some((id) => !fertig(id) && !inflight.has(id))) {
+    let who = null; // nur gesetzt, wenn dieser Aufruf das Bild selbst erstellt
+    if (!inflight.has(id)) {
       const full = take(ipOf(req));
       if (full) return res.status(429).json({ error: full });
       who = ipOf(req);
     }
-    const eines = (id, i) => {
-      if (fertig(id)) return id;
-      if (!inflight.has(id)) {
-        const t0 = Date.now();
-        inflight.set(id, (async () => {
-          const buf = await callModel(c, snapshot, null, i);
-          await mkdir(CACHE_DIR, { recursive: true });
-          await writeFile(path.join(CACHE_DIR, `${id}.img`), buf);
-          await archiv.save(buf, { ...infoOf(c), bild: id });
-          console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
-          return id;
-        })().finally(() => inflight.delete(id)));
-      }
-      return inflight.get(id);
-    };
+    if (who) {
+      const t0 = Date.now();
+      inflight.set(id, (async () => {
+        const buf = await callModel(c, snapshot, null, runde % 2); // abwechselnd von links und rechts
+        await mkdir(CACHE_DIR, { recursive: true });
+        await writeFile(path.join(CACHE_DIR, `${id}.img`), buf);
+        await archiv.save(buf, { ...infoOf(c), bild: id });
+        console.log(`[interior] ok ${Date.now() - t0} ms, ${c.shape}/${c.leg}/${c.color}, heute ${usage.total}`);
+        return id;
+      })().finally(() => inflight.delete(id)));
+    }
     try {
-      const da = await beide((i) => eines(ids[welche.indexOf(i)], i), welche);
-      return res.json({ url: url(da[0]), urls: da.map(url) });
+      await inflight.get(id);
+      return res.json({ url, urls: [url] });
     } catch (e) {
       console.error('[interior] Fehler:', e.message);
       return res.status(502).json({ error: 'failed' });
