@@ -21,7 +21,7 @@ const LADEN = svg('<path d="M12 4v11M7 11l5 5 5-5M4 20h16"/>');
 const PFEIL_L = svg('<path d="M15 5l-7 7 7 7"/>'), PFEIL_R = svg('<path d="M9 5l7 7-7 7"/>');
 
 const CSS = `
-.interior-btn{position:absolute;top:24px;left:50%;transform:translateX(-50%);height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--color-border);background:var(--color-white);color:var(--color-text);font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--shadow-sm);white-space:nowrap;z-index:5}
+.interior-btn{position:absolute;top:20px;right:20px;height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--color-border);background:var(--color-white);color:var(--color-text);font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--shadow-sm);white-space:nowrap;z-index:5}
 .interior-btn:hover{background:var(--color-text);color:var(--color-white)}
 .interior-pop[hidden],.interior-btn[hidden]{display:none!important}
 .interior-pop{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
@@ -78,8 +78,7 @@ const CSS = `
 .interior-row .interior-laden svg{margin-right:8px}
 .interior-ki{margin:0 0 12px;font-size:11.5px;line-height:1.4;color:#777}
 .interior-limit{margin-bottom:2px!important}
-@media(max-width:900px){.interior-lupe .interior-nav{top:auto;bottom:88px}.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
-@media(max-width:400px){.interior-btn{left:calc(50% + 18px)}}
+@media(max-width:900px){.interior-lupe .interior-nav{top:auto;bottom:88px}.interior-wide{display:none}.interior-narrow{display:inline}.interior-btn{top:14px;right:14px;height:35px;padding:0 13px;font-size:12px}.interior-box{padding:16px}.interior-row button,.interior-row a{flex:1 1 40%;padding:0 10px}}
 @media(max-width:345px){.interior-btn{padding:0 10px}.interior-btn svg{display:none}}
 @media(min-width:901px) and (max-height:940px){.interior-stage{max-height:36vh}.interior-serie button{width:70px;height:42px}}
 @media(min-width:901px) and (max-height:740px){.interior-stage{max-height:30vh}}
