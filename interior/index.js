@@ -33,7 +33,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 17; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 18; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -144,7 +144,7 @@ function buildPrompt(c, room, nr = 0) {
     ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (${farbe(c.color)}), even though image 2 shows another oak tone. Tabletop and base must look like one piece of furniture. No black or metal parts are visible.`
     : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
   // Stuhlzahl wie im echten Leben: etwa 70 cm Platz pro Person.
-  const frei = /^(doppel-)?v-tischgestell$/.test(c.leg); // V-Gestelle: Mitte frei lassen, sonst wird aus dem verdeckten V ein X
+  const frei = c.leg === 'v-tischgestell'; // V-Gestelle: Mitte frei lassen, sonst wird aus dem verdeckten V ein X
   let n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
   if (frei && !round) n = n >= 4 ? 4 : 2;
   const chairs = round
