@@ -309,7 +309,6 @@ module.exports = function mountInterior(app) {
   archiv.mount(app, mimeOf);
   archiv.onDelete((id) => unlink(path.join(CACHE_DIR, `${id}.img`)).catch(() => {}));
   const live = () => !!process.env.GEMINI_API_KEY;
-  require('./studio')(app, findImage, verbrauch, gesund);
 
   // Warum ist der Knopf weg? null = er ist da.
   const warum = (shop) => !AN[shop] ? 'aus' : !live() ? 'schluessel' : gesund.stand().grund || (tagVoll() ? 'tageslimit' : null);
