@@ -6,7 +6,7 @@ Bricht ab, wenn ein Text fehlt, damit nach Änderungen nichts Deutsches durchrut
 import re, sys, os
 SERVER = 'https://zazawoods-esstisch-konfigurator-production.up.railway.app'
 T = [
- ("export const API = '';", f"export const API = '{SERVER}';"),
+ ("export const API = '', SHOP = '';", f"export const API = '{SERVER}', SHOP = '?shop=nl';"),
  ("const MERKEN = 'zw-interieur-bilder'", "const MERKEN = 'zw-interieur-bilder-nl'"),
  ("['skandi', 'Skandinavisch']", "['skandi', 'Scandinavisch']"), ("['loft', 'Industrial Loft']", "['loft', 'Industriële loft']"), ("['landhaus', 'Landhaus']", "['landhaus', 'Landelijk']"),
  ("Die Interieur-Ansicht ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.", "De interieurweergave is momenteel niet beschikbaar. Probeer het later nog eens."),
@@ -22,7 +22,9 @@ T = [
   "De afbeeldingen worden gemaakt met kunstmatige intelligentie (AI). Kleur, houtnerf, afmetingen en details kunnen afwijken van het echte product. Uw configuratie is bepalend."),
  ("Foto entfernen", "Foto verwijderen"), ("Foto vom eigenen Raum hochladen", "Foto van uw eigen ruimte uploaden"), ("Foto vom eigenen Raum machen", "Foto van uw eigen ruimte maken"),
  ("aria-label=\"Foto vom eigenen Raum\"", "aria-label=\"Foto van uw eigen ruimte\""), ("oder Wohnstil wählen:", "of kies een woonstijl:"), ("aria-label=\"Wohnstil\"", "aria-label=\"Woonstijl\""),
- ("2 Bilder vom neuen Tisch erstellen", "2 afbeeldingen van de nieuwe tafel maken"), ("2 Bilder erstellen", "2 afbeeldingen maken"), ("Neue Bilder erstellen", "Nieuwe afbeeldingen maken"),
+ ("Bild vom neuen Tisch erstellen", "Afbeelding van de nieuwe tafel maken"), ("Bild erstellen", "Afbeelding maken"), ("Neues Bild erstellen", "Nieuwe afbeelding maken"),
+ ("Zweite Ansicht erstellen", "Tweede weergave maken"), ("Eine zweite Ansicht dieses Tisches ist inklusive und zählt nicht extra. ", "Een tweede weergave van deze tafel is inbegrepen en telt niet extra mee. "),
+ ("Die zweite Ansicht konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.", "De tweede weergave kon niet worden gemaakt. Probeer het nog eens."),
  ("Bild herunterladen", "Afbeelding downloaden"), ("In den Warenkorb", "In winkelwagen"), ("Bild in groß", "Afbeelding groot"),
  ("Große Ansicht schließen", "Grote weergave sluiten"), ("aria-label=\"Schließen\"", "aria-label=\"Sluiten\""), ("Vorheriges Bild", "Vorige afbeelding"), ("Nächstes Bild", "Volgende afbeelding"), ("Bild vergrößern", "Afbeelding vergroten"),
  ("aria-label=\"Verkleinern\"", "aria-label=\"Verkleinen\""), ("aria-label=\"Vergrößern\"", "aria-label=\"Vergroten\""), ("KI-Bild, kann vom echten Produkt abweichen", "AI-afbeelding, kan afwijken van het echte product"),

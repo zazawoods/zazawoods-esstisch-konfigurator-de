@@ -53,4 +53,7 @@ function release(k) { // misslungen: zurückgeben
   for (const [map, key] of [[devices, k.d], [ips, k.i]]) { const e = map.get(key); if (e && --e.n <= 0) map.delete(key); }
   persist();
 }
-module.exports = { keys, state, reserve, release };
+// Zweite Ansicht zu einer bezahlten Anfrage: höchstens eine je Anfrage, zählt nicht extra.
+function zweites(k) { const e = live(devices, k.d); if (!e || (e.z || 0) >= e.n) return false; e.z = (e.z || 0) + 1; return true; }
+function zweitesZurueck(k) { const e = devices.get(k.d); if (e && e.z) e.z--; }
+module.exports = { keys, state, reserve, release, zweites, zweitesZurueck };
