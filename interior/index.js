@@ -33,7 +33,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 14; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 15; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -144,10 +144,12 @@ function buildPrompt(c, room, nr = 0) {
     ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (${farbe(c.color)}), even though image 2 shows another oak tone. Tabletop and base must look like one piece of furniture. No black or metal parts are visible.`
     : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
   // Stuhlzahl wie im echten Leben: etwa 70 cm Platz pro Person.
-  const n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
+  const frei = /^(doppel-)?v-tischgestell$/.test(c.leg); // V-Gestelle: Mitte frei lassen, sonst wird aus dem verdeckten V ein X
+  let n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
+  if (frei && !round) n = n >= 4 ? 4 : 2;
   const chairs = round
     ? `Exactly ${n} identical chairs stand evenly spaced around the table, all facing its centre.`
-    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.`;
+    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.${frei ? ' The middle of the long side stays free of chairs, half of the chairs to the left and half to the right, so that the complete base down to the floor plate is openly visible.' : ''}`;
   const ton = TON[c.color] ? TON[c.color][0] : '', name = COLORS[c.color].name, schwarz = SCHWARZ.includes(c.color);
   return [
     room ? `Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.${nr % 2 ? ' Replace the old chairs by new light beige upholstered chairs.' : ''}`
@@ -217,7 +219,7 @@ const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL ==
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
   const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
-  const vorlage = SCHWARZ.includes(c.color) ? snapshot : await mitAesten(snapshot, COLORS[c.color].file);
+  const vorlage = SCHWARZ.includes(c.color) ? snapshot : await mitAesten(snapshot, COLORS[c.color].file, c.shape.length + c.leg.length + c.color.length + nr);
   const body = JSON.stringify({
     model: MODEL,
     input: [{ type: 'text', text: buildPrompt(c, !!room, nr) }, img(vorlage), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
