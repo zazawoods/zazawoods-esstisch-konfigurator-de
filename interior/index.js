@@ -20,6 +20,7 @@ const path = require('path');
 const archiv = require('./archiv');
 const limit = require('./limit');
 const gesund = require('./gesund');
+const { mitAesten } = require('./aeste');
 const BEINE = require('./beine');
 const { stempeln } = require('./wasserzeichen');
 
@@ -32,7 +33,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 13; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 16; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -106,8 +107,8 @@ const TON = {
   yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
 };
 // Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
-const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
-const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The upper 3D view in image 1 is simplified and shows no knots, the finished table has them. Broad planks of about 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY, as drawn in the view from above in image 1: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
 const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
 const farbe = (id) => TON[id] ? `${TON[id][0]}; about ${TON[id][1]} in the shade to ${TON[id][2]} in daylight` : 'as in image 3';
@@ -143,10 +144,12 @@ function buildPrompt(c, room, nr = 0) {
     ? `The base is solid oak in exactly the same oil finish and colour as the tabletop (${farbe(c.color)}), even though image 2 shows another oak tone. Tabletop and base must look like one piece of furniture. No black or metal parts are visible.`
     : `The base is powder-coated steel in ${POWDER[c.powder]}. Change only its colour, never its shape.`;
   // Stuhlzahl wie im echten Leben: etwa 70 cm Platz pro Person.
-  const n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
+  const frei = /^(doppel-)?v-tischgestell$/.test(c.leg); // V-Gestelle: Mitte frei lassen, sonst wird aus dem verdeckten V ein X
+  let n = round ? Math.min(8, Math.max(3, Math.round(c.length / 27))) : Math.min(5, Math.max(2, Math.floor((c.length - 20) / 70)));
+  if (frei && !round) n = n >= 4 ? 4 : 2;
   const chairs = round
     ? `Exactly ${n} identical chairs stand evenly spaced around the table, all facing its centre.`
-    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.`;
+    : `Exactly ${2 * n} identical chairs: one row of ${n} on the front long side and one row of ${n} on the back long side, equal gaps, all facing the table. Both short ends stay free, no extra chair anywhere. COUNT CHECK: ${n} chairs in front with their backs to the camera, ${n} chairs behind the table, ${2 * n} in total.${frei ? ' The middle of the long side stays free of chairs, half of the chairs to the left and half to the right, so that the complete base down to the floor plate is openly visible.' : ''}`;
   const ton = TON[c.color] ? TON[c.color][0] : '', name = COLORS[c.color].name, schwarz = SCHWARZ.includes(c.color);
   return [
     room ? `Edit the photo of the customer\'s real room (image 4): place the dining table described below into it, photorealistically.${nr % 2 ? ' Replace the old chairs by new light beige upholstered chairs.' : ''}`
@@ -211,14 +214,15 @@ function findImage(node) {
 
 const verbrauch = []; // letzte Token-Angaben von Google, zur Kostenkontrolle
 // Hauptschalter der Firma für den Knopf in den beiden Shops. Störungen regelt gesund.js von selbst.
-const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL === '1' };
+const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL !== '0' };
 
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
   const img = (buf) => ({ type: 'image', mime_type: 'image/jpeg', data: buf.toString('base64') });
+  const vorlage = SCHWARZ.includes(c.color) ? snapshot : await mitAesten(snapshot, COLORS[c.color].file, c.shape.length + c.leg.length + c.color.length + nr);
   const body = JSON.stringify({
     model: MODEL,
-    input: [{ type: 'text', text: buildPrompt(c, !!room, nr) }, img(snapshot), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
+    input: [{ type: 'text', text: buildPrompt(c, !!room, nr) }, img(vorlage), img(legImg), img(colImg), ...(room ? [img(room.buf)] : [])],
     generation_config: { thinking_level: THINKING },
     response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
