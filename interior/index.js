@@ -19,6 +19,7 @@ const { readFile, writeFile, mkdir, unlink } = require('fs/promises');
 const path = require('path');
 const archiv = require('./archiv');
 const limit = require('./limit');
+const gesund = require('./gesund');
 const BEINE = require('./beine');
 const { stempeln } = require('./wasserzeichen');
 
@@ -105,7 +106,7 @@ const TON = {
   yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
 };
 // Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
-const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Planks of 15 cm width run along the whole length and are glued seamlessly: the joints are flush, without gaps or dark lines. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Planks of 15 cm width run along the whole length and are glued seamlessly. Lively natural grain with cathedral patterns that differs from plank to plank.';
 const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
 const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
@@ -161,6 +162,7 @@ function buildPrompt(c, room, nr = 0) {
     leg.wood ? '3. A wooden base always has exactly the colour of the tabletop: same oak, same oil. Never black, white or metal.' : '3. A metal base may differ from image 2 only in its colour, never in its shape.',
     leg.kind === 'c' ? '4. ONE base in the centre stays ONE base. Never turn it into two.' : leg.kind === 'p' ? '4. TWO identical bases, one near each end. Chairs stand only along the long sides, never at the short ends.' : '4. The number of columns is fixed, see BASE.',
     '5. Nothing lies or stands on the tabletop.',
+    ...(schwarz ? [] : ['5a. EVERY tabletop shows the B/C oak of image 3: many clearly visible dark knots with pure black filler, 2 to 5 cm large, and a few black filled cracks. They are visible at first glance, also on dark brown wood. A clean tabletop without knots is a wrong picture.']),
     '6. The lower part of the table is well visible, the chairs do not hide the base. All chairs in the photo are the same model in the same colour.',
     '',
     'REFERENCE IMAGES',
@@ -216,13 +218,9 @@ function findImage(node) {
   return hit;
 }
 
-// Google-Guthaben leer oder Ausgabenlimit erreicht: Knopf 10 Minuten ausblenden (Status live:false), statt Kunden einen Fehler zu zeigen.
-let pauseBis = 0;
 const verbrauch = []; // letzte Token-Angaben von Google, zur Kostenkontrolle
-// Holländischer Shop: Knopf erst nach dem Schlusstest einschalten (true).
-const NL_AN = false;
-// Guthaben leer am 28.12.2026: Knopf ausgeschaltet, bis wieder aufgeladen ist (dann false).
-const PAUSE = !process.env.INTERIOR_TEST_AN && true;
+// Hauptschalter der Firma für den Knopf in den beiden Shops. Störungen regelt gesund.js von selbst.
+const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL === '1' };
 
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
@@ -233,7 +231,7 @@ async function callModel(c, snapshot, room, nr) {
     generation_config: { thinking_level: THINKING },
     response_format: { type: 'image', aspect_ratio: room ? room.ratio : '16:9', image_size: '1K' }
   });
-  let last = 'unbekannt';
+  let last = 'unbekannt', code = 0;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const t1 = Date.now();
     try {
@@ -243,19 +241,20 @@ async function callModel(c, snapshot, room, nr) {
       });
       const text = await r.text();
       console.log(`[interior] API ${Date.now() - t1} ms, ${THINKING}, Versuch ${attempt}, HTTP ${r.status}`);
-      if (r.ok) try { const u = JSON.parse(text).usage; verbrauch.push(u); if (verbrauch.length > 50) verbrauch.shift(); console.log('[interior] Verbrauch', JSON.stringify(u)); } catch { /* nur Protokoll */ }
+      if (r.ok) try { const u = JSON.parse(text).usage; gesund.buche(u); verbrauch.push(u); if (verbrauch.length > 50) verbrauch.shift(); console.log('[interior] Verbrauch', JSON.stringify(u)); } catch { /* nur Protokoll */ }
       if (r.ok) {
         const hit = findImage(JSON.parse(text));
-        if (hit) return await stempeln(Buffer.from(hit.data, 'base64'));
+        if (hit) { gesund.gut(); return await stempeln(Buffer.from(hit.data, 'base64')); }
         last = 'Antwort ohne Bild';
       } else {
         last = `HTTP ${r.status} ${text.slice(0, 300)}`;
-        if (/spend|credit|prepay|billing|balance/i.test(text)) { pauseBis = Date.now() + 600000; break; }
+        code = r.status;
         if (r.status < 500 && r.status !== 429) break; // falscher Key/Anfrage: kein zweiter Versuch
       }
     } catch (e) { last = e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e.message; }
     if (attempt === 1) await new Promise((r) => setTimeout(r, 1500));
   }
+  gesund.schlecht(code, last, !!room);
   throw new Error(last);
 }
 
@@ -287,6 +286,7 @@ function mimeOf(b) { return b[0] === 0x89 ? 'image/png' : b[0] === 0x52 ? 'image
 
 // Railway hängt die echte Besucher-IP hinten an x-forwarded-for an.
 const ipOf = (req) => String(req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',').pop() || req.socket.remoteAddress).trim();
+const tagVoll = () => DAILY_LIMIT > 0 && usage.day === day() && usage.total >= DAILY_LIMIT;
 function take(ip) {
   if (usage.day !== day()) usage = { day: day(), total: 0 };
   if ((running.get(ip) || 0) >= MAX_PARALLEL) return 'busy';
@@ -313,11 +313,19 @@ module.exports = function mountInterior(app) {
   archiv.mount(app, mimeOf);
   archiv.onDelete((id) => unlink(path.join(CACHE_DIR, `${id}.img`)).catch(() => {}));
   const live = () => !!process.env.GEMINI_API_KEY;
-  require('./studio')(app, findImage, verbrauch);
+  require('./studio')(app, findImage, verbrauch, gesund);
+
+  // Warum ist der Knopf weg? null = er ist da.
+  const warum = (shop) => !AN[shop] ? 'aus' : !live() ? 'schluessel' : gesund.stand().grund || (tagVoll() ? 'tageslimit' : null);
+  app.get('/api/interior/zustand', (req, res) => { // für den Production Tracker, keine Kundendaten
+    res.setHeader('Cache-Control', 'no-store');
+    const g = gesund.stand(), z = (s) => ({ an: !warum(s), grund: warum(s) });
+    res.json({ de: z('de'), nl: z('nl'), seit: g.seit, kosten: g.kosten, bilder: g.bilder, heute: usage.day === day() ? usage.total : 0, tageslimit: DAILY_LIMIT, zeit: new Date().toISOString() });
+  });
 
   app.get('/api/interior/status', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    res.json({ live: live() && !PAUSE && Date.now() > pauseBis && (req.query.shop !== 'nl' || NL_AN), model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
+    res.json({ live: !warum(req.query.shop === 'nl' ? 'nl' : 'de'), model: MODEL, denken: THINKING, bilder: BILDER, ...limit.state(limit.keys(req, ipOf(req))) });
   });
 
   app.get('/api/interior/image/:name', async (req, res) => {

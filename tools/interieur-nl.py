@@ -6,7 +6,7 @@ Bricht ab, wenn ein Text fehlt, damit nach Änderungen nichts Deutsches durchrut
 import re, sys, os
 SERVER = 'https://zazawoods-esstisch-konfigurator-production.up.railway.app'
 T = [
- ("export const API = '';", f"export const API = '{SERVER}';"),
+ ("export const API = '', SHOP = '';", f"export const API = '{SERVER}', SHOP = '?shop=nl';"),
  ("const MERKEN = 'zw-interieur-bilder'", "const MERKEN = 'zw-interieur-bilder-nl'"),
  ("['skandi', 'Skandinavisch']", "['skandi', 'Scandinavisch']"), ("['loft', 'Industrial Loft']", "['loft', 'Industriële loft']"), ("['landhaus', 'Landhaus']", "['landhaus', 'Landelijk']"),
  ("Die Interieur-Ansicht ist gerade nicht verfügbar. Bitte versuchen Sie es später noch einmal.", "De interieurweergave is momenteel niet beschikbaar. Probeer het later nog eens."),

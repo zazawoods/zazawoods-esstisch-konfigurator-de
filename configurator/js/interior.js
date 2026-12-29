@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // Leer = dieser Server. Der niederländische Konfigurator nutzt dieselbe Datei mit übersetzten Texten
 // (tools/interieur-nl.py) und ruft damit diesen Server auf: ein Schlüssel, ein Limit, eine Galerie.
-export const API = '';
+export const API = '', SHOP = '';
 const voll = (u) => (u[0] === '/' ? API + u : u);
 
 const STYLES = [['skandi', 'Skandinavisch'], ['modern', 'Modern'], ['loft', 'Industrial Loft'], ['landhaus', 'Landhaus']];
@@ -23,7 +23,7 @@ const PFEIL_L = svg('<path d="M15 5l-7 7 7 7"/>'), PFEIL_R = svg('<path d="M9 5l
 const CSS = `
 .interior-btn{position:absolute;top:24px;left:50%;transform:translateX(-50%);height:44px;padding:0 20px;border-radius:22px;border:1px solid var(--color-border);background:var(--color-white);color:var(--color-text);font-family:inherit;font-size:14px;font-weight:500;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--shadow-sm);white-space:nowrap;z-index:5}
 .interior-btn:hover{background:var(--color-text);color:var(--color-white)}
-.interior-pop[hidden]{display:none}
+.interior-pop[hidden],.interior-btn[hidden]{display:none!important}
 .interior-pop{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 .interior-box{background:#fff;border-radius:16px;width:min(920px,100%);max-height:100%;overflow:auto;padding:20px;position:relative;box-sizing:border-box}
 .interior-box h3{margin:0 44px 4px 0;font-size:18px;font-weight:600}
@@ -379,11 +379,28 @@ export function initInterior(cfg) {
     go.focus();
     zeigeLimit();
     try { // Reststand holen, damit ein erreichtes Limit sofort sichtbar ist
-      const r = await fetch(API + '/api/interior/status', { headers: kopf() });
-      zeigeLimit(await r.json());
+      const r = await fetch(API + '/api/interior/status' + SHOP, { headers: kopf() });
+      const j = await r.json();
+      if (r.ok && j.live === false && !stage.classList.contains('busy')) return aus(true);
+      zeigeLimit(j);
       if (gesperrt() && !stage.classList.contains('busy')) message(limitText(), true);
     } catch (e) { /* der Server prüft ohnehin beim Erstellen */ }
   }
+  // Funktioniert die Erstellung gerade nicht, verschwindet der Knopf und kommt von selbst zurück.
+  function aus(gleich) {
+    btn.hidden = true;
+    if (gleich && !pop.hidden && !akt) { close(); cfg.showToast('Die Interieur-Ansicht ist gerade nicht verfügbar.'); }
+    else if (gleich && !pop.hidden) go.disabled = zweiKnopf.disabled = true;
+  }
+  async function pruefen() {
+    try {
+      const r = await fetch(API + '/api/interior/status' + SHOP, { headers: kopf() }), j = await r.json();
+      if (!r.ok) return;
+      if (j.live === false) aus(false); else btn.hidden = zweiKnopf.disabled = false;
+    } catch (e) { /* kurz ohne Netz: Knopf lassen */ }
+  }
+  setInterval(() => { if (!document.hidden) pruefen(); }, 120000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) pruefen(); });
   // Läuft gerade eine Anfrage, darf sie zu Ende laufen: Die Bilder liegen danach in der Sitzung.
   function close() { if (!lupe.hidden) lupeZu(); run++; setBusy(false); pop.hidden = true; btn.focus(); }
 
@@ -433,7 +450,7 @@ export function initInterior(cfg) {
         go.textContent = 'Neues Bild erstellen';
       }
     } catch (e) { error = 'failed'; }
-    finally { clearTimeout(kill); if (mine === run) setBusy(false); }
+    finally { clearTimeout(kill); if (mine === run) setBusy(false); if (error && error !== 'limit') pruefen(); }
     // Limit erreicht: letztes Bild stehen lassen, nur den Hinweis zeigen.
     if (mine === run && error === 'limit') { if (vorher.a) zeige(vorher.a, vorher.i); message(limitText(), true); }
     else if (mine === run && error) { reset(); message(ERRORS[error] || 'Das Bild konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true); }
@@ -464,7 +481,7 @@ export function initInterior(cfg) {
         merken();
       }
     } catch (e) { error = 'failed'; }
-    finally { clearTimeout(kill); if (mine === run) setBusy(false); }
+    finally { clearTimeout(kill); if (mine === run) setBusy(false); if (error && error !== 'limit') pruefen(); }
     if (mine !== run) { if (!pop.hidden) leiste(); return; }
     zeige(a, error ? 0 : 1);
     if (error) message(error === 'limit' ? limitText() : ERRORS[error] || 'Die zweite Ansicht konnte nicht erstellt werden. Bitte versuchen Sie es noch einmal.', true);
