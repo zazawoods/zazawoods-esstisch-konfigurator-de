@@ -32,7 +32,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 12; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 13; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -106,7 +106,7 @@ const TON = {
   yakisugi: ['deep black charred oak with a clearly visible, coarse burnt grain, no brown at all', '#191919', '#201f1d']
 };
 // Eiche in B/C-Qualität, wie auf den Produktfotos im Shop: lebhaft, mit Ästen, aber nicht grob rustikal.
-const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of 15 cm, glued side by side with flush joints, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
+const HOLZ_BASIS = 'WOOD GRADE: real solid oak in B/C quality, exactly the surface of image 3. The 3D views in image 1 are simplified and show no knots, the finished table has them. Broad planks of about 15 cm, glued side by side, run along the whole length. Lively natural grain with cathedral patterns that differs from plank to plank.';
 const HOLZ = `${HOLZ_BASIS} KNOTS ARE MANDATORY: about 10 to 15 natural oak knots of 2 to 5 cm, irregularly scattered, the grain swirls around them. The small holes and star-shaped cracks inside the knots are closed with BLACK FILLER, flush with the surface: small irregular pure black spots and short black cracks. In addition 3 to 5 thin black filled cracks, 10 to 40 cm long, run along the grain. No open holes, no brown filler. It must not look like clean, knot-free veneer or laminate, and not like rough old rustic wood either: the surface is flat, sanded and oiled. The knots do not change the colour of the wood.`;
 const HOLZ_SCHWARZ = `${HOLZ_BASIS} Because the wood is black, grain and some knots show only as a fine relief in black, never in brown.`;
 const SCHWARZ = ['deep-black', 'yakisugi'];
@@ -193,16 +193,6 @@ function buildPrompt(c, room, nr = 0) {
       '35 mm lens, no tilted horizon, true proportions, the table sharp and well lit.'
     ]),
     'The tabletop is completely empty: nothing lies or stands on it.',
-    '',
-    // Feste Regeln der Firma, aus dem Google-Flow-Projekt übernommen. Gelten für jedes Bild gleich.
-    'FIXED RULES OF THE MANUFACTURER (they apply to every photo, without exception)',
-    `1. This table: shape ${SHAPES[c.shape].split(':')[0]}, colour "${name}", base "${leg.name}". Every base has a fixed name and a fixed design. Take the design only from image 2.`,
-    '2. Never change the shape, number, thickness, angle or proportions of the legs and never invent a new base.',
-    leg.wood ? '3. A wooden base always has exactly the colour of the tabletop: same oak, same oil. Never black, white or metal.' : '3. A metal base may differ from image 2 only in its colour, never in its shape.',
-    leg.kind === 'c' ? '4. ONE base in the centre stays ONE base. Never turn it into two.' : leg.kind === 'p' ? '4. TWO identical bases, one near each end. Chairs stand only along the long sides, never at the short ends.' : '4. The number of columns is fixed, see BASE.',
-    '5. Nothing lies or stands on the tabletop.',
-    '6. The lower part of the table is well visible, the chairs do not hide the base. All chairs in the photo are the same model in the same colour.',
-    '',
     room ? 'Add no people, no text, no logo, no watermark. No collage, no before/after view.' : 'No people, no text, no logo, no watermark, no collage.',
     schwarz ? '' : 'FINAL CHECK: the tabletop must look like image 3, with 10 to 15 clearly visible knots and several cracks filled with pure black filler, spread over the whole surface. If the tabletop looks clean, add the knots.'
   ].join('\n');
