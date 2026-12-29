@@ -174,16 +174,6 @@ body {
   flex-direction: row;
   gap: 8px;
 }
-.viewer-controls-right {
-  position: absolute;
-  bottom: 20px;
-  right: 20px;
-  display: flex;
-  flex-direction: row-reverse;
-  gap: 10px;
-  align-items: center;
-  z-index: 10;
-}
 
 .viewer-btn {
   width: 44px;
@@ -1582,14 +1572,10 @@ html, body {
 .zw-info-tip { position: fixed; z-index: 9999; max-width: 260px; background: #fff; border: 1px solid var(--color-border); border-radius: 10px; padding: 10px 12px; box-shadow: 0 8px 28px rgba(0,0,0,0.14); font: 12px/1.45 var(--font); color: var(--color-text-light); pointer-events: none; }
 .zw-info-tip strong { display: block; font-size: 13px; color: var(--color-text); margin-bottom: 3px; }
 
-/* Eigentümer 2026-12-24: die Knöpfe (Speichern, Teilen, Kamera) oben im 3D-Fenster */
-.viewer-controls { top: 20px; bottom: auto !important; }
-.viewer-controls-right { top: 20px; bottom: auto !important; }
-@media (max-width: 900px) { .viewer-controls { top: 14px; } .viewer-controls-right { top: 14px; right: 14px; } }
-/* Mobil: die Viewer-Knöpfe auf 80 % (Eigentümer 2026-12-24) */
+/* Eigentümer 2026-12-29: Speichern, Teilen, Kamera oben links; der Interieur-Knopf sitzt oben rechts (js/interior.js) */
+.viewer-controls { top: 20px; left: 20px; bottom: auto; }
 @media (max-width: 900px) {
-  .viewer-controls .viewer-btn, .viewer-controls-right .viewer-btn { width: 35px; height: 35px; }
-  .viewer-controls .viewer-btn svg, .viewer-controls-right .viewer-btn svg { width: 14px; height: 14px; }
-  .viewer-controls { gap: 6px; }
-  .viewer-controls-right { gap: 8px; }
+  .viewer-controls { top: 14px; left: 14px; bottom: auto; gap: 6px; }
+  .viewer-controls .viewer-btn { width: 35px; height: 35px; }
+  .viewer-controls .viewer-btn svg { width: 14px; height: 14px; }
 }

@@ -3,13 +3,13 @@
 // beginnen mit der ersten. Fehlversuche zählen nicht. Das Gerät erkennt eine Zufallsnummer aus dem
 // Browser; ohne sie zählen Anschluss + Browserkennung. Gegen gelöschte Browserdaten gibt
 // es zusätzlich IP_LIMIT pro Internetanschluss (nur im Arbeitsspeicher, nie auf Platte).
-//   INTERIOR_DEVICE_LIMIT (Standard 3, 0 = aus), INTERIOR_IP_LIMIT (Standard 15, 0 = aus)
+//   INTERIOR_DEVICE_LIMIT (Standard 5, 0 = aus), INTERIOR_IP_LIMIT (Standard 15, 0 = aus)
 const { createHash, randomBytes } = require('crypto');
 const { readFileSync, writeFileSync, renameSync } = require('fs');
 const path = require('path');
 
 const num = (v, d) => (Number.isFinite(parseInt(v, 10)) ? Math.max(0, parseInt(v, 10)) : d);
-const DEVICE_LIMIT = num(process.env.INTERIOR_DEVICE_LIMIT, 3);
+const DEVICE_LIMIT = num(process.env.INTERIOR_DEVICE_LIMIT, 5);
 const IP_LIMIT = num(process.env.INTERIOR_IP_LIMIT, 15);
 const DAY = 24 * 3600e3;
 const BASE = process.env.INTERIOR_ARCHIVE_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '';
