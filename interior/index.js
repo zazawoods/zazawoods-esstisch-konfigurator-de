@@ -33,7 +33,7 @@ const THINKING = ['minimal', 'medium', 'high'].includes(process.env.INTERIOR_THI
 const DAILY_LIMIT = num(process.env.INTERIOR_DAILY_LIMIT, 80);
 const MAX_PARALLEL = 3; // Anfragen je Besucher gleichzeitig
 const BILDER = 2; // Bilder pro Anfrage: gleicher Tisch, zwei Blickwinkel
-const PROMPT_VERSION = 15; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
+const PROMPT_VERSION = 16; // erhöhen, wenn der Prompt geändert wird (leert den Bild-Cache)
 
 const slug = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -214,7 +214,7 @@ function findImage(node) {
 
 const verbrauch = []; // letzte Token-Angaben von Google, zur Kostenkontrolle
 // Hauptschalter der Firma für den Knopf in den beiden Shops. Störungen regelt gesund.js von selbst.
-const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL === '1' };
+const AN = { de: process.env.INTERIOR_DE !== '0', nl: process.env.INTERIOR_NL !== '0' };
 
 async function callModel(c, snapshot, room, nr) {
   const [legImg, colImg] = await Promise.all([readFile(path.join(__dirname, 'legs', `${c.leg}.jpg`)), readFile(COLORS[c.color].file)]);
